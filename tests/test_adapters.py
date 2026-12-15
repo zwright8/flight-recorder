@@ -2,14 +2,53 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from flightrecorder.adapters import normalize_trace
+from flightrecorder.adapters import AdapterError, detect_format, normalize_trace
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class AdapterTests(unittest.TestCase):
+    def test_detect_format_only_iterates_to_first_nonblank_jsonl_record(self):
+        def records():
+            yield "\n"
+            yield "  \n"
+            yield '{"conversations": []}\n'
+            self.fail("format detection iterated past the first JSONL record")
+
+        with patch.object(Path, "open") as opener:
+            opener.return_value.__enter__.return_value = records()
+            self.assertEqual(detect_format(Path("sample.jsonl")), "trajectory_jsonl")
+        opener.assert_called_once_with(encoding="utf-8")
+
+    def test_auto_and_explicit_jsonl_report_the_same_original_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "malformed.jsonl"
+            path.write_text("\n \nnot JSON\n", encoding="utf-8")
+            messages = []
+            for fmt in ("auto", "trajectory_jsonl"):
+                with self.subTest(format=fmt):
+                    with self.assertRaisesRegex(AdapterError, r"malformed\.jsonl:3:") as error:
+                        normalize_trace(path, fmt)
+                    messages.append(str(error.exception))
+            self.assertEqual(messages[0], messages[1])
+
+    def test_auto_detection_does_not_skip_full_jsonl_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "later-malformed.jsonl"
+            path.write_text('{"conversations": []}\nnot JSON\n', encoding="utf-8")
+            self.assertEqual(detect_format(path), "trajectory_jsonl")
+            with self.assertRaisesRegex(AdapterError, r"later-malformed\.jsonl:2:"):
+                normalize_trace(path)
+
+    def test_detect_format_still_reads_multiline_json_documents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trace.JSON"
+            path.write_text(json.dumps({"schema_version": "hfr.trace.v1"}, indent=2), encoding="utf-8")
+            self.assertEqual(detect_format(path), "normalized_json")
+
     def test_trajectory_adapter_uses_declared_session_id(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "trajectory.jsonl"

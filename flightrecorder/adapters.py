@@ -1185,23 +1185,31 @@ def _read_jsonl(path: Path) -> list[Any]:
         stripped = line.strip()
         if not stripped:
             continue
-        try:
-            rows.append(json.loads(stripped))
-        except json.JSONDecodeError as exc:
-            raise AdapterError(f"Invalid JSONL at {path}:{line_number}: {exc}") from exc
+        rows.append(_parse_jsonl_record(stripped, path, line_number))
     return rows
 
 
+def _parse_jsonl_record(record: str, path: Path, line_number: int) -> Any:
+    try:
+        return json.loads(record)
+    except json.JSONDecodeError as exc:
+        raise AdapterError(f"Invalid JSONL at {path}:{line_number}: {exc}") from exc
+
+
 def _first_json(path: Path) -> Any:
-    text = path.read_text(encoding="utf-8")
-    stripped = text.strip()
-    if not stripped:
-        raise AdapterError(f"Trace file is empty: {path}")
     if path.suffix.lower() == ".json":
-        return json.loads(stripped)
-    for line in stripped.splitlines():
-        if line.strip():
-            return json.loads(line)
+        text = path.read_text(encoding="utf-8").strip()
+        if not text:
+            raise AdapterError(f"Trace file is empty: {path}")
+        return json.loads(text)
+
+    # Detection only needs the first nonblank record. The selected adapter
+    # still validates and processes the complete trace.
+    with path.open(encoding="utf-8") as records:
+        for line_number, line in enumerate(records, start=1):
+            record = line.strip()
+            if record:
+                return _parse_jsonl_record(record, path, line_number)
     raise AdapterError(f"Trace file is empty: {path}")
 
 
