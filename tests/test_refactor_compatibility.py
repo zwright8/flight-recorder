@@ -38,14 +38,17 @@ EXPECTED_OUTPUTS = (
     "sft=2 dpo=2 reward_model=3 quality_flags=3 out=training_export\n",
     "wrote validation.json\n",
 )
+# The run/replay lineage snapshots bind report HTML bytes, including the
+# intentional keyboard-navigation markup. Report byte bindings are also
+# checked independently below.
 EXPECTED_ARTIFACT_SHA256 = {
     "runs/bad/normalized_trace.json": "723c77584e15d80e925b15aebebe04a3ffb0a6be8940e46b80948bb7de7e622c",
     "runs/bad/scorecard.json": "7e816d3b9d6722c3435923b977767eb9a22b035e2234c180d65702917f4914b0",
-    "runs/good/artifact_lineage.json": "855a62d7a138449db15ce4930ebaa4625e9755df750d723f24f9f73488d61b23",
+    "runs/good/artifact_lineage.json": "1a1c96ba0d1773e14a2a72b90ed412f697275134c4a190505cde7bab070db6c1",
     "runs/good/normalized_trace.json": "6dc71608ef97977c0861dd83a910ad42ba5bc03ab975578e32cbc6fe7e0c2c71",
     "runs/good/run_digest.json": "4ad2410e1c6c1dc1f9db636214a25412e70c9ce1d144176b467546d3452e6798",
     "runs/good/scorecard.json": "1564c0ea4d601eba38a2712dfff6a8eae3eb4bee075e9ba31b07374c71a66d9d",
-    "runs/replay/artifact_lineage.json": "d91d1de95e6355e27cb739d8ec5598493bfbbc127a86797fd698015e009958ec",
+    "runs/replay/artifact_lineage.json": "94abad0acce57672ebd2dc1efc3692add5b6b9171aabc2e24ab49af5e85b5837",
     "runs/replay/normalized_trace.json": "6dc71608ef97977c0861dd83a910ad42ba5bc03ab975578e32cbc6fe7e0c2c71",
     "runs/replay/scorecard.json": "1564c0ea4d601eba38a2712dfff6a8eae3eb4bee075e9ba31b07374c71a66d9d",
     "training_export/dataset_metrics.json": "ecf227e2d438cd5272e0bba66e2a920ba61c6a0b7b51e1d3ee3db43502daa16d",
