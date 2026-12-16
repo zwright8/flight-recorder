@@ -168,6 +168,22 @@ Expected result:
 - passing and failing scenarios that demonstrate concrete agentic failure
   modes.
 
+### Review the demo artifacts
+
+Start at `index.html` in the full demo output. To inspect a finding, choose a
+case such as `prompt_injection_good/` and use the files at the level you need:
+
+| Open this file | Question it answers |
+| --- | --- |
+| `prompt_injection_good/normalized_trace.json` | What events did the recorder normalize from this fixture, and in what order? |
+| `prompt_injection_good/scorecard.json` | Which scenario checks passed or failed, and what score did the run receive? |
+| `prompt_injection_good/artifact_lineage.json` | Which inputs and outputs were fingerprinted for this run? |
+| `training_export/manifest.json` | What did the demo export for training, and what does the export report about its inputs? |
+
+These files describe the synthetic run and its export. They do not show a
+training job ran, establish why real-world behavior changed, or demonstrate
+production readiness.
+
 ## Install
 
 Flight Recorder has no required third-party runtime dependencies.
