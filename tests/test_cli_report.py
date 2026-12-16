@@ -1848,6 +1848,43 @@ class CliReportTests(unittest.TestCase):
             comparison = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(comparison["missing_in_candidate"], ["prompt_injection_good"])
 
+    def test_compare_suite_html_shows_coverage_beside_paired_delta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for suite, scores in (
+                ("baseline", {"A": 80, "B": 100}),
+                ("candidate", {"A": 85, "C": 10}),
+            ):
+                for scenario, score in scores.items():
+                    run = root / suite / scenario
+                    run.mkdir(parents=True)
+                    (run / "scorecard.json").write_text(
+                        json.dumps({"scenario_id": scenario, "score": score, "passed": True, "rules": []}),
+                        encoding="utf-8",
+                    )
+            out = root / "suite_compare.json"
+            html = root / "suite_compare.html"
+            code = run_cli([
+                "compare-suite", "--baseline", str(root / "baseline"),
+                "--candidate", str(root / "candidate"), "--out", str(out), "--html-out", str(html),
+            ])
+
+            self.assertEqual(code, 0)
+            comparison = json.loads(out.read_text(encoding="utf-8"))
+            aggregate = comparison["aggregate"]
+            self.assertEqual(
+                (aggregate["paired_count"], aggregate["baseline_count"], aggregate["candidate_count"]),
+                (1, 2, 2),
+            )
+            self.assertEqual(aggregate["avg_score_delta"], 5.0)
+            self.assertEqual(comparison["missing_in_candidate"], ["B"])
+            self.assertEqual(comparison["new_in_candidate"], ["C"])
+            self.assertRegex(
+                html.read_text(encoding="utf-8"),
+                r'<div class="metric">\s*<span>Avg Score Delta</span><strong>5\.0</strong>'
+                r'\s*<span>1 paired of 2 baseline and 2 candidate scenarios</span>\s*</div>',
+            )
+
     def test_compare_suite_self_compare_has_no_regression(self):
         with tempfile.TemporaryDirectory() as tmp:
             runs = Path(tmp) / "runs"

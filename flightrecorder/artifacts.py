@@ -451,7 +451,10 @@ def write_suite_compare_report(comparison: dict[str, Any], out_path: str | Path)
   {metadata}
   <section class="metrics">
     <div class="metric"><span>Paired Scenarios</span><strong>{aggregate.get('paired_count')}</strong></div>
-    <div class="metric"><span>Avg Score Delta</span><strong>{aggregate.get('avg_score_delta')}</strong></div>
+    <div class="metric">
+      <span>Avg Score Delta</span><strong>{_esc(aggregate.get('avg_score_delta'))}</strong>
+      <span>{_esc(aggregate.get('paired_count'))} paired of {_esc(aggregate.get('baseline_count'))} baseline and {_esc(aggregate.get('candidate_count'))} candidate scenarios</span>
+    </div>
     <div class="metric"><span>Regressions</span><strong>{len(comparison.get('regressions', []))}</strong></div>
     <div class="metric"><span>Missing Candidate</span><strong>{len(comparison.get('missing_in_candidate', []))}</strong></div>
     <div class="metric"><span>Contract Drift</span><strong>{aggregate.get('contract_drift_count')}</strong></div>
