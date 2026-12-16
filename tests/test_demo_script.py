@@ -1,9 +1,11 @@
 """Check demo directory selection without running the synthetic evaluation suite."""
 
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -69,3 +71,45 @@ class DemoDirectoryTests(unittest.TestCase):
             self.assertEqual(rejected.returncode, 2)
             self.assertEqual(output.read_text(encoding="utf-8"), "keep this one too")
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "earlier results")
+
+    def test_offline_smoke_writes_one_passing_scorecard_without_handoffs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "smoke result"
+            completed = subprocess.run(
+                [shutil.which("bash"), str(ROOT / "demo.sh"), "--smoke", "--out", str(output)],
+                cwd=ROOT,
+                env=dict(os.environ, PYTHON=sys.executable),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            scorecard = output / "scorecard.json"
+            self.assertIn(str(scorecard), completed.stdout)
+            self.assertTrue(json.loads(scorecard.read_text(encoding="utf-8"))["passed"])
+            for name in ("suite_summary.json", "training_export", "trainer_preflight.json"):
+                self.assertFalse((output / name).exists(), name)
+
+    def test_smoke_returns_the_single_scoring_command_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            script = project / "demo.sh"
+            shutil.copyfile(ROOT / "demo.sh", script)
+            stub = project / "python-stub"
+            stub.write_text(
+                "#!/usr/bin/env bash\n"
+                '[[ "$3" == "run" && "$8" == "--fail-on-score" ]] || exit 98\n'
+                "exit 17\n",
+                encoding="utf-8",
+            )
+            stub.chmod(0o755)
+            completed = subprocess.run(
+                [shutil.which("bash"), str(script), "--smoke", "--out", "fresh"],
+                cwd=project,
+                env=dict(os.environ, PYTHON=str(stub)),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 17, completed.stderr)
+            self.assertNotIn("Smoke scorecard written", completed.stdout)

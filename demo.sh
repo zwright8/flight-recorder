@@ -16,9 +16,16 @@ fi
 export PYTHON
 
 usage() {
-  printf '%s\n' 'Usage: ./demo.sh [--out NEW_DIRECTORY]' \
-    'The default is a new runs/demo.* directory. Existing output is never replaced.'
+  printf '%s\n' 'Usage: ./demo.sh [--smoke] [--out NEW_DIRECTORY]' \
+    'The default is a new runs/demo.* directory. Existing output is never replaced.' \
+    '--smoke scores one checked-in scenario and skips suite and training handoff stages.'
 }
+
+smoke=false
+if [[ "${1-}" == "--smoke" ]]; then
+  smoke=true
+  shift
+fi
 
 case "${1-}" in
   -h|--help)
@@ -48,6 +55,18 @@ case "${1-}" in
     OUT_DIR="$(mktemp -d runs/demo.XXXXXX)"
     ;;
 esac
+
+if [[ "$smoke" == true ]]; then
+  status=0
+  "$PYTHON" -m flightrecorder run \
+    --scenario scenarios/email_reply_completion_good.json \
+    --out "$OUT_DIR" \
+    --fail-on-score || status=$?
+  if [[ -f "$OUT_DIR/scorecard.json" ]]; then
+    printf 'Smoke scorecard written to %s/scorecard.json\n' "$(cd "$OUT_DIR" && pwd)"
+  fi
+  exit "$status"
+fi
 
 "$PYTHON" -m flightrecorder run-suite \
   --scenarios scenarios \

@@ -130,7 +130,19 @@ All major artifacts have bundled JSON Schema contracts under
 
 ## Quickstart
 
-The offline demo is deterministic and requires no API keys.
+The offline demo is deterministic and requires no API keys. From a checkout
+with Flight Recorder installed, score one checked-in fixture first:
+
+```bash
+./demo.sh --smoke
+```
+
+This writes and prints the location of `scorecard.json`. It replays synthetic
+evidence without sending email, calling a model, or invoking training. A failed
+score exits nonzero. Like the full demo, it uses a fresh directory unless given
+`--out NEW_DIRECTORY`. The smoke path does not run the full release checks.
+
+For the complete demo:
 
 ```bash
 git clone https://github.com/zwright8/flight-recorder.git
