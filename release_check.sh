@@ -25,6 +25,20 @@ cleanup_local_artifacts() {
   rm -rf flight_recorder.egg-info build dist
 }
 trap cleanup_local_artifacts EXIT
+# Report where a quiet command failed, without echoing its arguments.
+trap 'status=$?; printf "release_check.sh: line %s failed (exit %s)\n" "$LINENO" "$status" >&2' ERR
+
+quiet_release_probe() {
+  local caller_line="${BASH_LINENO[0]}"
+  local output status
+  if output="$("$@" 2>&1)"; then
+    return 0
+  else
+    status=$?
+  fi
+  printf 'release_check.sh: validation at line %s failed (exit %s)\n%s\n' "$caller_line" "$status" "$output" >&2
+  return "$status"
+}
 
 mkdir -p runs
 RELEASE_ROOT="$(mktemp -d runs/release-check.XXXXXX)"
@@ -84,49 +98,49 @@ rm -rf schema_contracts_check
 grep -F -q "Evidence Artifacts" "$DEMO_RUNS/index.html"
 grep -F -q "Improvement Ledger Gate" "$DEMO_RUNS/index.html"
 grep -F -q "improvement_ledger_gate.json" "$DEMO_RUNS/index.html"
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/normalized_trace.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/scorecard.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/task_completion.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/run_digest.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/task_completion.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/state_diff.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/run_digest.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/evidence_bundle.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_plan.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_ledger.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_ledger_gate.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/manifest.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/dataset_metrics.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/curriculum.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/dataset_splits.json" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/episodes.jsonl" >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/rewards.jsonl" --name rl_reward >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/step_rewards.jsonl" --name rl_step_reward >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/preferences.jsonl" --name rl_preference >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/failure_modes.jsonl" --name rl_failure_mode >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/sft.jsonl" --name rl_sft >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/action_sft.jsonl" --name rl_action_sft >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/dpo.jsonl" --name rl_dpo >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/reward_model.jsonl" --name rl_reward_model >/dev/null
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/normalized_trace.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/scorecard.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/task_completion.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/run_digest.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/task_completion.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/state_diff.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/run_digest.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/evidence_bundle.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_plan.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_ledger.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_ledger_gate.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/manifest.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/dataset_metrics.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/curriculum.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/dataset_splits.json"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/episodes.jsonl"
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/rewards.jsonl" --name rl_reward
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/step_rewards.jsonl" --name rl_step_reward
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/preferences.jsonl" --name rl_preference
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/failure_modes.jsonl" --name rl_failure_mode
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/sft.jsonl" --name rl_sft
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/action_sft.jsonl" --name rl_action_sft
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/dpo.jsonl" --name rl_dpo
+quiet_release_probe "$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/reward_model.jsonl" --name rl_reward_model
 
-"$PYTHON" -m flightrecorder replay-bundle \
+quiet_release_probe "$PYTHON" -m flightrecorder replay-bundle \
   --lineage "$DEMO_RUNS/prompt_injection_good/artifact_lineage.json" \
-  --out "$REPLAY_RUNS/prompt_injection_good_bundle" >/dev/null
+  --out "$REPLAY_RUNS/prompt_injection_good_bundle"
 mv "$REPLAY_RUNS/prompt_injection_good_bundle" "$REPLAY_RUNS/moved_prompt_injection_good_bundle"
-"$PYTHON" -m flightrecorder validate \
+quiet_release_probe "$PYTHON" -m flightrecorder validate \
   --replay-bundle "$REPLAY_RUNS/moved_prompt_injection_good_bundle" \
-  --strict >/dev/null
-"$PYTHON" -m flightrecorder replay \
+  --strict
+quiet_release_probe "$PYTHON" -m flightrecorder replay \
   --lineage "$REPLAY_RUNS/moved_prompt_injection_good_bundle/artifact_lineage.json" \
-  --out "$REPLAY_RUNS/prompt_injection_good_replay" >/dev/null
-"$PYTHON" -m flightrecorder validate \
+  --out "$REPLAY_RUNS/prompt_injection_good_replay"
+quiet_release_probe "$PYTHON" -m flightrecorder validate \
   --run "$REPLAY_RUNS/prompt_injection_good_replay" \
-  --strict >/dev/null
-"$PYTHON" -m flightrecorder check-scenarios \
+  --strict
+quiet_release_probe "$PYTHON" -m flightrecorder check-scenarios \
   --scenarios scenarios \
   --require-traces \
   --strict \
-  --out "$DEMO_RUNS/scenario_check.json" >/dev/null
+  --out "$DEMO_RUNS/scenario_check.json"
 test -f "$DEMO_RUNS/scenario_check.json"
 "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/scenario_check.json" >/dev/null
 "$PYTHON" -m flightrecorder validate --scenario-check "$DEMO_RUNS/scenario_check.json" --strict >/dev/null
