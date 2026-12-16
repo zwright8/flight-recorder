@@ -53,7 +53,6 @@ assert_help_contains() {
   grep -F -q -- "$expected" <<<"$output"
 }
 
-"$PYTHON" -m unittest discover
 "$PYTHON" -m compileall -q flightrecorder scripts tests
 "$PYTHON" scripts/live_hermes_smoke.py --help >/dev/null
 "$PYTHON" scripts/live_verifier_smoke.py --help >/dev/null
@@ -1104,11 +1103,36 @@ test -f "$DEMO_RUNS/review_calibration.json"
   --review-export "$DEMO_RUNS/review_queue" \
   --rubric-id release-check-rubric \
   --out "$DEMO_RUNS/model_grader_rubric.json" >/dev/null
-"$PYTHON" -m flightrecorder model-grader dry-run \
+if "$PYTHON" -m flightrecorder model-grader dry-run \
   --review-export "$DEMO_RUNS/review_queue" \
   --rubric "$DEMO_RUNS/model_grader_rubric.json" \
   --grader-id mock-grader-release \
-  --out "$DEMO_RUNS/model_grader_dry_run.json" >/dev/null
+  --out "$DEMO_RUNS/model_grader_dry_run.json"; then
+  :
+else
+  status=$?
+  # These receipts are generated from the checked-in synthetic fixtures.
+  "$PYTHON" - "$DEMO_RUNS/model_grader_dry_run.json" "$DEMO_RUNS/model_grader_rubric.json" <<'PY' || true
+import json
+import sys
+from pathlib import Path
+from flightrecorder.source_contract import inspect_artifact_source
+
+receipt_path, rubric_path = map(Path, sys.argv[1:])
+if receipt_path.is_file():
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    print("Mock grader failed checks:", [c["id"] for c in receipt["checks"] if not c["passed"]])
+    print("Mock grader blocked reasons:", receipt["blocked_reasons"])
+inspection = inspect_artifact_source(rubric_path, "rubric_spec")
+keys = ("physical_exists", "regular_file", "parse_valid", "schema_valid", "semantic_valid", "stable", "ready")
+print("Rubric readiness:", {key: inspection.get(key) for key in keys})
+PY
+  "$PYTHON" -m flightrecorder validate --rubric-spec "$DEMO_RUNS/model_grader_rubric.json" --strict || true
+  exit "$status"
+fi
+# Run the full suite after the short local evidence checks above so their
+# diagnostics are not delayed by the slowest unit tests.
+"$PYTHON" -m unittest discover
 "$PYTHON" -m flightrecorder model-grader gate \
   --dry-run "$DEMO_RUNS/model_grader_dry_run.json" \
   --rubric "$DEMO_RUNS/model_grader_rubric.json" \
