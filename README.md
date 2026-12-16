@@ -138,13 +138,18 @@ cd flight-recorder
 
 python3.11 -m pip install -e . --no-deps
 python3.11 -m unittest discover
-./demo.sh
-open runs/index.html
+mkdir -p runs
+./demo.sh --out runs/quickstart
+open runs/quickstart/index.html
 ```
+
+The first command expects a new output directory. To rerun without choosing a
+name, use `./demo.sh`; it creates a fresh `runs/demo.*` directory and prints its
+index path. Existing output is never replaced.
 
 Expected result:
 
-- static HTML reports under `runs/`,
+- static HTML reports in the selected demo output directory,
 - normalized traces, scorecards, run digests, and lineage files,
 - suite, quality, evidence-coverage, observability, repair, training-export,
   review, trainer-handoff, and promotion artifacts,

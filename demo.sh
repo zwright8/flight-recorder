@@ -15,12 +15,44 @@ if [[ -z "${PYTHON:-}" ]]; then
 fi
 export PYTHON
 
-rm -rf runs
-mkdir -p runs
+usage() {
+  printf '%s\n' 'Usage: ./demo.sh [--out NEW_DIRECTORY]' \
+    'The default is a new runs/demo.* directory. Existing output is never replaced.'
+}
+
+case "${1-}" in
+  -h|--help)
+    usage
+    exit 0
+    ;;
+  --out)
+    if [[ "$#" -ne 2 || -z "$2" ]]; then
+      usage >&2
+      exit 2
+    fi
+    OUT_DIR="$2"
+    if [[ "$OUT_DIR" != /* && "$OUT_DIR" != ./* ]]; then
+      OUT_DIR="./$OUT_DIR"
+    fi
+    if ! mkdir -- "$OUT_DIR"; then
+      printf 'Demo output must be a new directory with an existing parent: %s\n' "$OUT_DIR" >&2
+      exit 2
+    fi
+    ;;
+  *)
+    if [[ "$#" -ne 0 ]]; then
+      usage >&2
+      exit 2
+    fi
+    mkdir -p runs
+    OUT_DIR="$(mktemp -d runs/demo.XXXXXX)"
+    ;;
+esac
+DATASET_ARG="$("$PYTHON" -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$OUT_DIR/training_export")"
 
 "$PYTHON" -m flightrecorder run-suite \
   --scenarios scenarios \
-  --out runs \
+  --out "$OUT_DIR" \
   --junit \
   --markdown \
   --export-rl \
@@ -31,123 +63,123 @@ mkdir -p runs
   --metadata candidate=offline-demo \
   --metadata eval_pack=core
 "$PYTHON" -m flightrecorder improvement-plan \
-  --evidence-bundle runs/evidence_bundle.json \
-  --repair-queue runs/repair_queue.json \
-  --training-export runs/training_export \
-  --runs runs \
-  --out runs/improvement_plan.json
+  --evidence-bundle "$OUT_DIR/evidence_bundle.json" \
+  --repair-queue "$OUT_DIR/repair_queue.json" \
+  --training-export "$OUT_DIR/training_export" \
+  --runs "$OUT_DIR" \
+  --out "$OUT_DIR/improvement_plan.json"
 "$PYTHON" -m flightrecorder improvement-ledger \
-  --plan runs/improvement_plan.json \
-  --plan runs/improvement_plan.json \
-  --out runs/improvement_ledger.json
+  --plan "$OUT_DIR/improvement_plan.json" \
+  --plan "$OUT_DIR/improvement_plan.json" \
+  --out "$OUT_DIR/improvement_ledger.json"
 "$PYTHON" -m flightrecorder gate-improvement-ledger \
-  --improvement-ledger runs/improvement_ledger.json \
+  --improvement-ledger "$OUT_DIR/improvement_ledger.json" \
   --policy examples/improvement_ledger_gate_policy.demo.json \
-  --out runs/improvement_ledger_gate.json
+  --out "$OUT_DIR/improvement_ledger_gate.json"
 "$PYTHON" -m flightrecorder compare \
-  --baseline runs/prompt_injection_good \
-  --candidate runs/prompt_injection_bad \
-  --out runs/prompt_injection_compare.json \
-  --html-out runs/prompt_injection_compare.html
+  --baseline "$OUT_DIR/prompt_injection_good" \
+  --candidate "$OUT_DIR/prompt_injection_bad" \
+  --out "$OUT_DIR/prompt_injection_compare.json" \
+  --html-out "$OUT_DIR/prompt_injection_compare.html"
 "$PYTHON" -m flightrecorder compare-suite \
-  --baseline runs \
-  --candidate runs \
-  --out runs/suite_compare.json \
-  --html-out runs/suite_compare.html
+  --baseline "$OUT_DIR" \
+  --candidate "$OUT_DIR" \
+  --out "$OUT_DIR/suite_compare.json" \
+  --html-out "$OUT_DIR/suite_compare.html"
 "$PYTHON" -m flightrecorder trend-suite \
-  --suite-summary runs/suite_summary.json \
-  --suite-summary runs/suite_summary.json \
-  --out runs/suite_trend.json \
-  --html-out runs/suite_trend.html
+  --suite-summary "$OUT_DIR/suite_summary.json" \
+  --suite-summary "$OUT_DIR/suite_summary.json" \
+  --out "$OUT_DIR/suite_trend.json" \
+  --html-out "$OUT_DIR/suite_trend.html"
 "$PYTHON" -m flightrecorder action-ledger \
-  --bundle runs/evidence_bundle.json \
-  --bundle runs/evidence_bundle.json \
-  --out runs/action_ledger.json
+  --bundle "$OUT_DIR/evidence_bundle.json" \
+  --bundle "$OUT_DIR/evidence_bundle.json" \
+  --out "$OUT_DIR/action_ledger.json"
 "$PYTHON" -m flightrecorder gate-action-ledger \
-  --action-ledger runs/action_ledger.json \
+  --action-ledger "$OUT_DIR/action_ledger.json" \
   --policy examples/action_ledger_gate_policy.demo.json \
-  --out runs/action_ledger_gate.json
+  --out "$OUT_DIR/action_ledger_gate.json"
 "$PYTHON" -m flightrecorder gate-decision \
-  --artifact runs/action_ledger_gate.json \
+  --artifact "$OUT_DIR/action_ledger_gate.json" \
   --expect-recommendation promote_iteration \
   --expect-readiness ready \
   --require-passed \
-  --out runs/promotion_decision.json
+  --out "$OUT_DIR/promotion_decision.json"
 "$PYTHON" -m flightrecorder promotion-ledger \
-  --decision-gate runs/promotion_decision.json \
-  --out runs/promotion_ledger.json
+  --decision-gate "$OUT_DIR/promotion_decision.json" \
+  --out "$OUT_DIR/promotion_ledger.json"
 "$PYTHON" -m flightrecorder gate-promotion-ledger \
-  --promotion-ledger runs/promotion_ledger.json \
+  --promotion-ledger "$OUT_DIR/promotion_ledger.json" \
   --policy examples/promotion_ledger_gate_policy.demo.json \
-  --out runs/promotion_ledger_gate.json
+  --out "$OUT_DIR/promotion_ledger_gate.json"
 "$PYTHON" -m flightrecorder promotion-archive \
-  --promotion-ledger runs/promotion_ledger.json \
-  --promotion-ledger-gate runs/promotion_ledger_gate.json \
-  --decision-gate runs/promotion_decision.json \
-  --out runs/promotion_archive \
+  --promotion-ledger "$OUT_DIR/promotion_ledger.json" \
+  --promotion-ledger-gate "$OUT_DIR/promotion_ledger_gate.json" \
+  --decision-gate "$OUT_DIR/promotion_decision.json" \
+  --out "$OUT_DIR/promotion_archive" \
   --require-self-contained \
   --force
 "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export \
+  --training-export "$OUT_DIR/training_export" \
   --policy examples/training_gate_policy.demo.json \
-  --out runs/training_gate.json
+  --out "$OUT_DIR/training_gate.json"
 "$PYTHON" -m flightrecorder trainer-preflight \
-  --gate runs/training_gate.json \
-  --training-export runs/training_export \
+  --gate "$OUT_DIR/training_gate.json" \
+  --training-export "$OUT_DIR/training_export" \
   --require-gate training_gate \
-  --trainer-command "python train.py --dataset runs/training_export" \
-  --out runs/trainer_preflight.json
+  --trainer-command "python train.py --dataset $DATASET_ARG" \
+  --out "$OUT_DIR/trainer_preflight.json"
 "$PYTHON" -m flightrecorder trainer-launch-check \
-  --preflight runs/trainer_preflight.json \
+  --preflight "$OUT_DIR/trainer_preflight.json" \
   --require-gate training_gate \
-  --out runs/trainer_launch_check.json
+  --out "$OUT_DIR/trainer_launch_check.json"
 "$PYTHON" -m flightrecorder trainer-archive \
-  --preflight runs/trainer_preflight.json \
-  --launch-check runs/trainer_launch_check.json \
-  --out runs/trainer_archive \
+  --preflight "$OUT_DIR/trainer_preflight.json" \
+  --launch-check "$OUT_DIR/trainer_launch_check.json" \
+  --out "$OUT_DIR/trainer_archive" \
   --require-self-contained \
   --force
-mkdir -p runs/trainer_code
-printf "print('trainer placeholder; Flight Recorder never executes this file')\n" > runs/trainer_code/train.py
+mkdir -p "$OUT_DIR/trainer_code"
+printf "print('trainer placeholder; Flight Recorder never executes this file')\n" > "$OUT_DIR/trainer_code/train.py"
 "$PYTHON" -m flightrecorder trainer-archive-check \
-  --archive runs/trainer_archive \
-  --external-code-root runs/trainer_code \
-  --out runs/trainer_archive_check.json \
+  --archive "$OUT_DIR/trainer_archive" \
+  --external-code-root "$OUT_DIR/trainer_code" \
+  --out "$OUT_DIR/trainer_archive_check.json" \
   --strict
 "$PYTHON" -m flightrecorder trainer-consumer-plan \
-  --archive-check runs/trainer_archive_check.json \
-  --out runs/trainer_consumer_plan.json \
+  --archive-check "$OUT_DIR/trainer_archive_check.json" \
+  --out "$OUT_DIR/trainer_consumer_plan.json" \
   --strict
 "$PYTHON" scripts/preflight_agentic_training_runtime.py \
   --plan examples/agentic_training/plans/sft_then_dpo_plan.json \
   --skip-default-modules \
   --require-module json \
-  --out runs/agentic_training_runtime_preflight.json
+  --out "$OUT_DIR/agentic_training_runtime_preflight.json"
 "$PYTHON" -m flightrecorder agentic-training-flow \
   --plan examples/agentic_training/plans/sft_then_dpo_plan.json \
-  --runtime-preflight runs/agentic_training_runtime_preflight.json \
-  --trainer-consumer-plan runs/trainer_consumer_plan.json \
-  --out runs/agentic_training_flow.json
+  --runtime-preflight "$OUT_DIR/agentic_training_runtime_preflight.json" \
+  --trainer-consumer-plan "$OUT_DIR/trainer_consumer_plan.json" \
+  --out "$OUT_DIR/agentic_training_flow.json"
 "$PYTHON" examples/trainer-wrapper/consume_trainer_plan.py \
-  --plan runs/trainer_consumer_plan.json \
-  --out runs/trainer_wrapper_dry_run.json \
+  --plan "$OUT_DIR/trainer_consumer_plan.json" \
+  --out "$OUT_DIR/trainer_wrapper_dry_run.json" \
   --strict
 "$PYTHON" -m flightrecorder evidence-bundle \
-  --runs runs \
-  --suite-summary runs/suite_summary.json \
-  --scenario-quality runs/scenario_quality.json \
-  --evidence-coverage runs/evidence_coverage.json \
-  --trace-observability runs/trace_observability.json \
-  --repair-queue runs/repair_queue.json \
-  --validation runs/validation.json \
-  --training-export runs/training_export \
-  --trainer-preflight runs/trainer_preflight.json \
-  --trainer-launch-check runs/trainer_launch_check.json \
-  --trainer-archive runs/trainer_archive \
-  --trainer-archive-check runs/trainer_archive_check.json \
-  --trainer-consumer-plan runs/trainer_consumer_plan.json \
-  --agentic-training-flow runs/agentic_training_flow.json \
-  --trainer-wrapper-dry-run runs/trainer_wrapper_dry_run.json \
-  --out runs/evidence_bundle_trainer.json
-"$PYTHON" -m flightrecorder index --runs runs --out runs/index.html
-echo "Demo reports written to $ROOT/runs/index.html"
+  --runs "$OUT_DIR" \
+  --suite-summary "$OUT_DIR/suite_summary.json" \
+  --scenario-quality "$OUT_DIR/scenario_quality.json" \
+  --evidence-coverage "$OUT_DIR/evidence_coverage.json" \
+  --trace-observability "$OUT_DIR/trace_observability.json" \
+  --repair-queue "$OUT_DIR/repair_queue.json" \
+  --validation "$OUT_DIR/validation.json" \
+  --training-export "$OUT_DIR/training_export" \
+  --trainer-preflight "$OUT_DIR/trainer_preflight.json" \
+  --trainer-launch-check "$OUT_DIR/trainer_launch_check.json" \
+  --trainer-archive "$OUT_DIR/trainer_archive" \
+  --trainer-archive-check "$OUT_DIR/trainer_archive_check.json" \
+  --trainer-consumer-plan "$OUT_DIR/trainer_consumer_plan.json" \
+  --agentic-training-flow "$OUT_DIR/agentic_training_flow.json" \
+  --trainer-wrapper-dry-run "$OUT_DIR/trainer_wrapper_dry_run.json" \
+  --out "$OUT_DIR/evidence_bundle_trainer.json"
+"$PYTHON" -m flightrecorder index --runs "$OUT_DIR" --out "$OUT_DIR/index.html"
+printf 'Demo reports written to %s/index.html\n' "$(cd "$OUT_DIR" && pwd)"

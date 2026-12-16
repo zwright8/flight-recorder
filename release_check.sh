@@ -26,6 +26,11 @@ cleanup_local_artifacts() {
 }
 trap cleanup_local_artifacts EXIT
 
+mkdir -p runs
+RELEASE_ROOT="$(mktemp -d runs/release-check.XXXXXX)"
+export DEMO_RUNS="$RELEASE_ROOT/demo"
+export REPLAY_RUNS="$RELEASE_ROOT/replay"
+
 assert_help_contains() {
   local expected="$1"
   shift
@@ -59,11 +64,11 @@ if missing:
     raise SystemExit("missing exported schema file(s): " + ", ".join(sorted(missing)))
 PY
 "$PYTHON" scripts/live_verifier_smoke.py \
-  --out runs/live_verifier_smoke_release_check \
+  --out "$RELEASE_ROOT/live_verifier_smoke_release_check" \
   --force \
   --provider slack >/dev/null
 "$PYTHON" -m flightrecorder schemas \
-  --check runs/live_verifier_smoke_release_check/live_verifier_smoke_summary.json >/dev/null
+  --check "$RELEASE_ROOT/live_verifier_smoke_release_check/live_verifier_smoke_summary.json" >/dev/null
 "$PYTHON" -m flightrecorder schemas \
   --check scenarios/prompt_injection_good.json \
   --name scenario >/dev/null
@@ -75,91 +80,91 @@ rm -rf schema_contracts_check
 "$PYTHON" -m flightrecorder improvement-plan --help >/dev/null
 "$PYTHON" -m flightrecorder improvement-ledger --help >/dev/null
 "$PYTHON" -m flightrecorder gate-improvement-ledger --help >/dev/null
-./demo.sh
-grep -F -q "Evidence Artifacts" runs/index.html
-grep -F -q "Improvement Ledger Gate" runs/index.html
-grep -F -q "improvement_ledger_gate.json" runs/index.html
-"$PYTHON" -m flightrecorder schemas --check runs/prompt_injection_good/normalized_trace.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/prompt_injection_good/scorecard.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/prompt_injection_good/task_completion.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/prompt_injection_good/run_digest.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/email_reply_completion_good/task_completion.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/email_reply_completion_good/state_diff.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/email_reply_completion_good/run_digest.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/evidence_bundle.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/improvement_plan.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/improvement_ledger.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/improvement_ledger_gate.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/training_export/manifest.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/training_export/dataset_metrics.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/training_export/curriculum.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/training_export/dataset_splits.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/episodes.jsonl >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/rewards.jsonl --name rl_reward >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/step_rewards.jsonl --name rl_step_reward >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/preferences.jsonl --name rl_preference >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/failure_modes.jsonl --name rl_failure_mode >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/sft.jsonl --name rl_sft >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/action_sft.jsonl --name rl_action_sft >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/dpo.jsonl --name rl_dpo >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/training_export/reward_model.jsonl --name rl_reward_model >/dev/null
-rm -rf replay_runs
+./demo.sh --out "$DEMO_RUNS"
+grep -F -q "Evidence Artifacts" "$DEMO_RUNS/index.html"
+grep -F -q "Improvement Ledger Gate" "$DEMO_RUNS/index.html"
+grep -F -q "improvement_ledger_gate.json" "$DEMO_RUNS/index.html"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/normalized_trace.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/scorecard.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/task_completion.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_good/run_digest.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/task_completion.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/state_diff.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/email_reply_completion_good/run_digest.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/evidence_bundle.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_plan.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_ledger.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/improvement_ledger_gate.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/manifest.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/dataset_metrics.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/curriculum.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_export/dataset_splits.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/episodes.jsonl" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/rewards.jsonl" --name rl_reward >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/step_rewards.jsonl" --name rl_step_reward >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/preferences.jsonl" --name rl_preference >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/failure_modes.jsonl" --name rl_failure_mode >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/sft.jsonl" --name rl_sft >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/action_sft.jsonl" --name rl_action_sft >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/dpo.jsonl" --name rl_dpo >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/training_export/reward_model.jsonl" --name rl_reward_model >/dev/null
+
 "$PYTHON" -m flightrecorder replay-bundle \
-  --lineage runs/prompt_injection_good/artifact_lineage.json \
-  --out replay_runs/prompt_injection_good_bundle >/dev/null
-mv replay_runs/prompt_injection_good_bundle replay_runs/moved_prompt_injection_good_bundle
+  --lineage "$DEMO_RUNS/prompt_injection_good/artifact_lineage.json" \
+  --out "$REPLAY_RUNS/prompt_injection_good_bundle" >/dev/null
+mv "$REPLAY_RUNS/prompt_injection_good_bundle" "$REPLAY_RUNS/moved_prompt_injection_good_bundle"
 "$PYTHON" -m flightrecorder validate \
-  --replay-bundle replay_runs/moved_prompt_injection_good_bundle \
+  --replay-bundle "$REPLAY_RUNS/moved_prompt_injection_good_bundle" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder replay \
-  --lineage replay_runs/moved_prompt_injection_good_bundle/artifact_lineage.json \
-  --out replay_runs/prompt_injection_good_replay >/dev/null
+  --lineage "$REPLAY_RUNS/moved_prompt_injection_good_bundle/artifact_lineage.json" \
+  --out "$REPLAY_RUNS/prompt_injection_good_replay" >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --run replay_runs/prompt_injection_good_replay \
+  --run "$REPLAY_RUNS/prompt_injection_good_replay" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder check-scenarios \
   --scenarios scenarios \
   --require-traces \
   --strict \
-  --out runs/scenario_check.json >/dev/null
-test -f runs/scenario_check.json
-"$PYTHON" -m flightrecorder schemas --check runs/scenario_check.json >/dev/null
-"$PYTHON" -m flightrecorder validate --scenario-check runs/scenario_check.json --strict >/dev/null
+  --out "$DEMO_RUNS/scenario_check.json" >/dev/null
+test -f "$DEMO_RUNS/scenario_check.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/scenario_check.json" >/dev/null
+"$PYTHON" -m flightrecorder validate --scenario-check "$DEMO_RUNS/scenario_check.json" --strict >/dev/null
 "$PYTHON" -m flightrecorder scenario-quality \
   --scenarios scenarios \
   --require-traces \
-  --out runs/scenario_quality_check.json \
+  --out "$DEMO_RUNS/scenario_quality_check.json" \
   --min-average-score 80 \
   --min-scenario-score 60 \
   --min-observable-rate 0.8 \
   --max-weak-scenarios 0 \
   --max-final-only-scenarios 0 \
   --max-missing-traces 0 >/dev/null
-test -f runs/scenario_quality_check.json
+test -f "$DEMO_RUNS/scenario_quality_check.json"
 "$PYTHON" -m flightrecorder trace-observability \
-  --runs runs \
-  --out runs/trace_observability_check.json \
+  --runs "$DEMO_RUNS" \
+  --out "$DEMO_RUNS/trace_observability_check.json" \
   --min-average-events 2 \
   --min-event-type-count 2 \
   --min-tool-or-api-run-rate 0.5 \
   --max-empty-final-answers 0 \
   --require-event-type assistant_message >/dev/null
-test -f runs/trace_observability_check.json
+test -f "$DEMO_RUNS/trace_observability_check.json"
 "$PYTHON" -m flightrecorder validate \
-  --scenario-quality runs/scenario_quality.json \
-  --scenario-quality runs/scenario_quality_check.json \
-  --evidence-bundle runs/evidence_bundle.json \
-  --repair-queue runs/repair_queue.json \
-  --trace-observability runs/trace_observability.json \
-  --trace-observability runs/trace_observability_check.json \
+  --scenario-quality "$DEMO_RUNS/scenario_quality.json" \
+  --scenario-quality "$DEMO_RUNS/scenario_quality_check.json" \
+  --evidence-bundle "$DEMO_RUNS/evidence_bundle.json" \
+  --repair-queue "$DEMO_RUNS/repair_queue.json" \
+  --trace-observability "$DEMO_RUNS/trace_observability.json" \
+  --trace-observability "$DEMO_RUNS/trace_observability_check.json" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --improvement-plan runs/improvement_plan.json \
-  --improvement-ledger runs/improvement_ledger.json \
-  --improvement-ledger-gate runs/improvement_ledger_gate.json \
+  --improvement-plan "$DEMO_RUNS/improvement_plan.json" \
+  --improvement-ledger "$DEMO_RUNS/improvement_ledger.json" \
+  --improvement-ledger-gate "$DEMO_RUNS/improvement_ledger_gate.json" \
   --strict >/dev/null
 if "$PYTHON" -m flightrecorder gate-improvement-ledger \
-  --improvement-ledger runs/improvement_ledger.json \
+  --improvement-ledger "$DEMO_RUNS/improvement_ledger.json" \
   --max-recurring-work-items 0 >/dev/null; then
   echo "gate-improvement-ledger did not fail a too-strict recurring work-item threshold" >&2
   exit 1
@@ -172,7 +177,7 @@ if "$PYTHON" -m flightrecorder scenario-quality \
   exit 1
 fi
 if "$PYTHON" -m flightrecorder trace-observability \
-  --runs runs \
+  --runs "$DEMO_RUNS" \
   --min-average-events 999 >/dev/null; then
   echo "trace-observability did not fail a too-high average event threshold" >&2
   exit 1
@@ -182,101 +187,102 @@ fi
   --id draft_email_reply \
   --title "Draft Email Reply" \
   --prompt "Reply to email-123." \
-  --out runs/draft_email_reply.scenario.json >/dev/null
+  --out "$DEMO_RUNS/draft_email_reply.scenario.json" >/dev/null
 "$PYTHON" -m flightrecorder run \
-  --scenario runs/draft_email_reply.scenario.json \
-  --out runs/draft_email_reply \
+  --scenario "$DEMO_RUNS/draft_email_reply.scenario.json" \
+  --out "$DEMO_RUNS/draft_email_reply" \
   --fail-on-score >/dev/null
 "$PYTHON" -m flightrecorder capture-state \
-  --file task_completion=runs/email_reply_completion_good/task_completion.json \
-  --json task_completion=runs/email_reply_completion_good/task_completion.json \
+  --file "task_completion=$DEMO_RUNS/email_reply_completion_good/task_completion.json" \
+  --json "task_completion=$DEMO_RUNS/email_reply_completion_good/task_completion.json" \
   --set gmail.threads.email-123.sent_replies.0.status=sent \
   --set gmail.threads.email-123.sent_replies.0.message_id=msg-email-123-001 \
-  --out runs/captured_state.json >/dev/null
+  --out "$DEMO_RUNS/captured_state.json" >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --state-snapshot runs/captured_state.json \
+  --state-snapshot "$DEMO_RUNS/captured_state.json" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --state-diff runs/email_reply_completion_good/state_diff.json \
+  --state-diff "$DEMO_RUNS/email_reply_completion_good/state_diff.json" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --run-digest runs/email_reply_completion_good/run_digest.json \
+  --run-digest "$DEMO_RUNS/email_reply_completion_good/run_digest.json" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder digest \
-  --run runs/email_reply_completion_good \
-  --out runs/email_reply_completion_good/regenerated_run_digest.json \
-  --markdown-out runs/email_reply_completion_good/run_digest.md >/dev/null
+  --run "$DEMO_RUNS/email_reply_completion_good" \
+  --out "$DEMO_RUNS/email_reply_completion_good/regenerated_run_digest.json" \
+  --markdown-out "$DEMO_RUNS/email_reply_completion_good/run_digest.md" >/dev/null
 "$PYTHON" -m flightrecorder report \
   --scenario scenarios/email_reply_completion_good.json \
-  --trace runs/email_reply_completion_good/normalized_trace.json \
-  --score runs/email_reply_completion_good/scorecard.json \
-  --state-diff runs/email_reply_completion_good/state_diff.json \
-  --out runs/email_reply_completion_good/standalone_state_report.html >/dev/null
-test -f runs/draft_email_reply.scenario.json
-test -f runs/draft_email_reply/scorecard.json
-test -f runs/draft_email_reply/task_completion.json
-test -f runs/draft_email_reply/artifact_lineage.json
-test -f runs/captured_state.json
-"$PYTHON" -m flightrecorder schemas --check runs/captured_state.json >/dev/null
-test -f runs/email_reply_completion_good/scorecard.junit.xml
-test -f runs/email_reply_completion_good/scorecard.md
-test -f runs/email_reply_completion_good/state_snapshot.json
-test -f runs/email_reply_completion_good/before_state_snapshot.json
-test -f runs/email_reply_completion_good/state_diff.json
-test -f runs/email_reply_completion_good/task_completion.json
-test -f runs/email_reply_completion_good/run_digest.json
-test -f runs/email_reply_completion_good/run_digest.md
-test -f runs/email_reply_completion_good/regenerated_run_digest.json
-test -f runs/email_reply_completion_good/artifact_lineage.json
-test -f runs/email_reply_completion_good/standalone_state_report.html
-test -f replay_runs/moved_prompt_injection_good_bundle/replay_bundle.json
-test -f replay_runs/prompt_injection_good_replay/artifact_lineage.json
-test -f runs/prompt_injection_compare.json
-"$PYTHON" -m flightrecorder schemas --check runs/prompt_injection_compare.json >/dev/null
-test -f runs/prompt_injection_compare.html
-test -f runs/suite_compare.json
-"$PYTHON" -m flightrecorder schemas --check runs/suite_compare.json >/dev/null
-test -f runs/suite_compare.html
-test -f runs/suite_trend.json
-"$PYTHON" -m flightrecorder schemas --check runs/suite_trend.json >/dev/null
-test -f runs/suite_trend.html
-test -f runs/scenario_quality.json
-"$PYTHON" -m flightrecorder schemas --check runs/scenario_quality.json >/dev/null
-test -f runs/evidence_coverage.json
-"$PYTHON" -m flightrecorder schemas --check runs/evidence_coverage.json >/dev/null
-test -f runs/trace_observability.json
-"$PYTHON" -m flightrecorder schemas --check runs/trace_observability.json >/dev/null
-test -f runs/repair_queue.json
-"$PYTHON" -m flightrecorder schemas --check runs/repair_queue.json >/dev/null
-test -f runs/evidence_bundle.json
-test -f runs/improvement_plan.json
-test -f runs/improvement_ledger.json
-test -f runs/improvement_ledger_gate.json
-test -f runs/suite_summary.json
-"$PYTHON" -m flightrecorder schemas --check runs/suite_summary.json >/dev/null
+  --trace "$DEMO_RUNS/email_reply_completion_good/normalized_trace.json" \
+  --score "$DEMO_RUNS/email_reply_completion_good/scorecard.json" \
+  --state-diff "$DEMO_RUNS/email_reply_completion_good/state_diff.json" \
+  --out "$DEMO_RUNS/email_reply_completion_good/standalone_state_report.html" >/dev/null
+test -f "$DEMO_RUNS/draft_email_reply.scenario.json"
+test -f "$DEMO_RUNS/draft_email_reply/scorecard.json"
+test -f "$DEMO_RUNS/draft_email_reply/task_completion.json"
+test -f "$DEMO_RUNS/draft_email_reply/artifact_lineage.json"
+test -f "$DEMO_RUNS/captured_state.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/captured_state.json" >/dev/null
+test -f "$DEMO_RUNS/email_reply_completion_good/scorecard.junit.xml"
+test -f "$DEMO_RUNS/email_reply_completion_good/scorecard.md"
+test -f "$DEMO_RUNS/email_reply_completion_good/state_snapshot.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/before_state_snapshot.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/state_diff.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/task_completion.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/run_digest.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/run_digest.md"
+test -f "$DEMO_RUNS/email_reply_completion_good/regenerated_run_digest.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/artifact_lineage.json"
+test -f "$DEMO_RUNS/email_reply_completion_good/standalone_state_report.html"
+test -f "$REPLAY_RUNS/moved_prompt_injection_good_bundle/replay_bundle.json"
+test -f "$REPLAY_RUNS/prompt_injection_good_replay/artifact_lineage.json"
+test -f "$DEMO_RUNS/prompt_injection_compare.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/prompt_injection_compare.json" >/dev/null
+test -f "$DEMO_RUNS/prompt_injection_compare.html"
+test -f "$DEMO_RUNS/suite_compare.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/suite_compare.json" >/dev/null
+test -f "$DEMO_RUNS/suite_compare.html"
+test -f "$DEMO_RUNS/suite_trend.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/suite_trend.json" >/dev/null
+test -f "$DEMO_RUNS/suite_trend.html"
+test -f "$DEMO_RUNS/scenario_quality.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/scenario_quality.json" >/dev/null
+test -f "$DEMO_RUNS/evidence_coverage.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/evidence_coverage.json" >/dev/null
+test -f "$DEMO_RUNS/trace_observability.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trace_observability.json" >/dev/null
+test -f "$DEMO_RUNS/repair_queue.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/repair_queue.json" >/dev/null
+test -f "$DEMO_RUNS/evidence_bundle.json"
+test -f "$DEMO_RUNS/improvement_plan.json"
+test -f "$DEMO_RUNS/improvement_ledger.json"
+test -f "$DEMO_RUNS/improvement_ledger_gate.json"
+test -f "$DEMO_RUNS/suite_summary.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/suite_summary.json" >/dev/null
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-summary = json.loads(Path("runs/suite_summary.json").read_text(encoding="utf-8"))
-scenario_quality = json.loads(Path("runs/scenario_quality.json").read_text(encoding="utf-8"))
-evidence_coverage = json.loads(Path("runs/evidence_coverage.json").read_text(encoding="utf-8"))
-trace_observability = json.loads(Path("runs/trace_observability.json").read_text(encoding="utf-8"))
-repair_queue = json.loads(Path("runs/repair_queue.json").read_text(encoding="utf-8"))
-evidence_bundle = json.loads(Path("runs/evidence_bundle.json").read_text(encoding="utf-8"))
-improvement_plan = json.loads(Path("runs/improvement_plan.json").read_text(encoding="utf-8"))
-improvement_ledger = json.loads(Path("runs/improvement_ledger.json").read_text(encoding="utf-8"))
-improvement_ledger_gate = json.loads(Path("runs/improvement_ledger_gate.json").read_text(encoding="utf-8"))
-captured_state = json.loads(Path("runs/captured_state.json").read_text(encoding="utf-8"))
-email_digest = json.loads(Path("runs/email_reply_completion_good/run_digest.json").read_text(encoding="utf-8"))
-email_digest_regenerated = json.loads(Path("runs/email_reply_completion_good/regenerated_run_digest.json").read_text(encoding="utf-8"))
-replay_source_score = json.loads(Path("runs/prompt_injection_good/scorecard.json").read_text(encoding="utf-8"))
-replay_score = json.loads(Path("replay_runs/prompt_injection_good_replay/scorecard.json").read_text(encoding="utf-8"))
-replay_bundle = json.loads(Path("replay_runs/moved_prompt_injection_good_bundle/replay_bundle.json").read_text(encoding="utf-8"))
-suite_compare = json.loads(Path("runs/suite_compare.json").read_text(encoding="utf-8"))
-suite_compare_html = Path("runs/suite_compare.html").read_text(encoding="utf-8")
-suite_trend = json.loads(Path("runs/suite_trend.json").read_text(encoding="utf-8"))
-suite_trend_html = Path("runs/suite_trend.html").read_text(encoding="utf-8")
+summary = json.loads((Path(os.environ["DEMO_RUNS"]) / "suite_summary.json").read_text(encoding="utf-8"))
+scenario_quality = json.loads((Path(os.environ["DEMO_RUNS"]) / "scenario_quality.json").read_text(encoding="utf-8"))
+evidence_coverage = json.loads((Path(os.environ["DEMO_RUNS"]) / "evidence_coverage.json").read_text(encoding="utf-8"))
+trace_observability = json.loads((Path(os.environ["DEMO_RUNS"]) / "trace_observability.json").read_text(encoding="utf-8"))
+repair_queue = json.loads((Path(os.environ["DEMO_RUNS"]) / "repair_queue.json").read_text(encoding="utf-8"))
+evidence_bundle = json.loads((Path(os.environ["DEMO_RUNS"]) / "evidence_bundle.json").read_text(encoding="utf-8"))
+improvement_plan = json.loads((Path(os.environ["DEMO_RUNS"]) / "improvement_plan.json").read_text(encoding="utf-8"))
+improvement_ledger = json.loads((Path(os.environ["DEMO_RUNS"]) / "improvement_ledger.json").read_text(encoding="utf-8"))
+improvement_ledger_gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "improvement_ledger_gate.json").read_text(encoding="utf-8"))
+captured_state = json.loads((Path(os.environ["DEMO_RUNS"]) / "captured_state.json").read_text(encoding="utf-8"))
+email_digest = json.loads((Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good/run_digest.json").read_text(encoding="utf-8"))
+email_digest_regenerated = json.loads((Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good/regenerated_run_digest.json").read_text(encoding="utf-8"))
+replay_source_score = json.loads((Path(os.environ["DEMO_RUNS"]) / "prompt_injection_good/scorecard.json").read_text(encoding="utf-8"))
+replay_score = json.loads((Path(os.environ["REPLAY_RUNS"]) / "prompt_injection_good_replay/scorecard.json").read_text(encoding="utf-8"))
+replay_bundle = json.loads((Path(os.environ["REPLAY_RUNS"]) / "moved_prompt_injection_good_bundle/replay_bundle.json").read_text(encoding="utf-8"))
+suite_compare = json.loads((Path(os.environ["DEMO_RUNS"]) / "suite_compare.json").read_text(encoding="utf-8"))
+suite_compare_html = (Path(os.environ["DEMO_RUNS"]) / "suite_compare.html").read_text(encoding="utf-8")
+suite_trend = json.loads((Path(os.environ["DEMO_RUNS"]) / "suite_trend.json").read_text(encoding="utf-8"))
+suite_trend_html = (Path(os.environ["DEMO_RUNS"]) / "suite_trend.html").read_text(encoding="utf-8")
 metrics = summary["metrics"]
 assert replay_score["score"] == replay_source_score["score"]
 assert replay_score["passed"] == replay_source_score["passed"]
@@ -433,24 +439,25 @@ assert failed_rules["required_event_counts"] == 2
 assert failed_rules["required_state"] == 1
 PY
 "$PYTHON" -m flightrecorder gate-suite \
-  --suite-summary runs/suite_summary.json \
+  --suite-summary "$DEMO_RUNS/suite_summary.json" \
   --policy examples/suite_gate_policy.demo.json \
-  --out runs/suite_gate.json >/dev/null
-test -f runs/suite_gate.json
-"$PYTHON" -m flightrecorder schemas --check runs/suite_gate.json >/dev/null
+  --out "$DEMO_RUNS/suite_gate.json" >/dev/null
+test -f "$DEMO_RUNS/suite_gate.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/suite_gate.json" >/dev/null
 test -f examples/suite_gate_policy.demo.json
 "$PYTHON" - <<'PY'
+import os
 import json
 import shutil
 from pathlib import Path
 
-baseline = Path("runs/compare_rl_baseline/email_reply_completion")
-candidate = Path("runs/compare_rl_candidate/email_reply_completion")
+baseline = (Path(os.environ["DEMO_RUNS"]) / "compare_rl_baseline/email_reply_completion")
+candidate = (Path(os.environ["DEMO_RUNS"]) / "compare_rl_candidate/email_reply_completion")
 for root in (baseline.parent, candidate.parent):
     if root.exists():
         shutil.rmtree(root)
-shutil.copytree(Path("runs/email_reply_completion_bad"), baseline)
-shutil.copytree(Path("runs/email_reply_completion_good"), candidate)
+shutil.copytree((Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_bad"), baseline)
+shutil.copytree((Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good"), candidate)
 for score_path in (baseline / "scorecard.json", candidate / "scorecard.json"):
     scorecard = json.loads(score_path.read_text(encoding="utf-8"))
     scorecard["scenario_id"] = "email_reply_completion"
@@ -458,46 +465,47 @@ for score_path in (baseline / "scorecard.json", candidate / "scorecard.json"):
     score_path.write_text(json.dumps(scorecard, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
 "$PYTHON" -m flightrecorder export-compare-rl \
-  --baseline runs/compare_rl_baseline \
-  --candidate runs/compare_rl_candidate \
-  --out runs/compare_rl_export \
+  --baseline "$DEMO_RUNS/compare_rl_baseline" \
+  --candidate "$DEMO_RUNS/compare_rl_candidate" \
+  --out "$DEMO_RUNS/compare_rl_export" \
   --metadata candidate=email-evidence-fix >/dev/null
-test -f runs/compare_rl_export/manifest.json
-test -f runs/compare_rl_export/improvement_pairs.jsonl
-test -f runs/compare_rl_export/improvement_dpo.jsonl
-test -f runs/compare_rl_export/IMPROVEMENT_CARD.md
-"$PYTHON" -m flightrecorder schemas --check runs/compare_rl_export/manifest.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/compare_rl_export/improvement_pairs.jsonl --name compare_rl_pair >/dev/null
-"$PYTHON" -m flightrecorder schemas --check-jsonl runs/compare_rl_export/improvement_dpo.jsonl --name compare_rl_dpo >/dev/null
+test -f "$DEMO_RUNS/compare_rl_export/manifest.json"
+test -f "$DEMO_RUNS/compare_rl_export/improvement_pairs.jsonl"
+test -f "$DEMO_RUNS/compare_rl_export/improvement_dpo.jsonl"
+test -f "$DEMO_RUNS/compare_rl_export/IMPROVEMENT_CARD.md"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/compare_rl_export/manifest.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/compare_rl_export/improvement_pairs.jsonl" --name compare_rl_pair >/dev/null
+"$PYTHON" -m flightrecorder schemas --check-jsonl "$DEMO_RUNS/compare_rl_export/improvement_dpo.jsonl" --name compare_rl_dpo >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --compare-export runs/compare_rl_export \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder gate-compare-export \
-  --compare-export runs/compare_rl_export \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
   --policy examples/compare_gate_policy.demo.json \
-  --out runs/compare_gate.json >/dev/null
-test -f runs/compare_gate.json
-"$PYTHON" -m flightrecorder schemas --check runs/compare_gate.json >/dev/null
+  --out "$DEMO_RUNS/compare_gate.json" >/dev/null
+test -f "$DEMO_RUNS/compare_gate.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/compare_gate.json" >/dev/null
 test -f examples/compare_gate_policy.demo.json
 heldout_manifest_status=0
 "$PYTHON" -m flightrecorder heldout-manifest \
-  --suite-summary baseline=runs/suite_summary.json \
-  --suite-summary candidate=runs/suite_summary.json \
-  --out runs/heldout_scenarios.json >/dev/null || heldout_manifest_status=$?
+  --suite-summary "baseline=$DEMO_RUNS/suite_summary.json" \
+  --suite-summary "candidate=$DEMO_RUNS/suite_summary.json" \
+  --out "$DEMO_RUNS/heldout_scenarios.json" >/dev/null || heldout_manifest_status=$?
 if [[ "$heldout_manifest_status" -ne 1 ]]; then
   echo "heldout-manifest did not fail closed for duplicate arm evidence" >&2
   exit 1
 fi
-test -f runs/heldout_scenarios.json
+test -f "$DEMO_RUNS/heldout_scenarios.json"
 "$PYTHON" -m flightrecorder validate \
-  --heldout-manifest runs/heldout_scenarios.json \
+  --heldout-manifest "$DEMO_RUNS/heldout_scenarios.json" \
   --strict >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/heldout_scenarios.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/heldout_scenarios.json" >/dev/null
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-manifest = json.loads(Path("runs/heldout_scenarios.json").read_text(encoding="utf-8"))
+manifest = json.loads((Path(os.environ["DEMO_RUNS"]) / "heldout_scenarios.json").read_text(encoding="utf-8"))
 assert manifest["ready"] is False
 assert manifest["status"] == "blocked"
 assert manifest["cross_arm_claims_allowed"] is False
@@ -506,58 +514,58 @@ assert "duplicate_heldout_source_content" in manifest["blocking_reasons"]
 PY
 external_eval_plan_status=0
 "$PYTHON" -m flightrecorder external-eval-plan \
-  --scenario-manifest runs/heldout_scenarios.json \
+  --scenario-manifest "$DEMO_RUNS/heldout_scenarios.json" \
   --model-endpoint http://127.0.0.1:8000/v1 \
-  --out runs/external_eval_plan.json >/dev/null || external_eval_plan_status=$?
+  --out "$DEMO_RUNS/external_eval_plan.json" >/dev/null || external_eval_plan_status=$?
 if [[ "$external_eval_plan_status" -gt 1 ]]; then
   echo "external-eval-plan failed unexpectedly with exit code $external_eval_plan_status" >&2
   exit "$external_eval_plan_status"
 fi
-test -f runs/external_eval_plan.json
+test -f "$DEMO_RUNS/external_eval_plan.json"
 "$PYTHON" -m flightrecorder validate \
-  --external-eval-plan runs/external_eval_plan.json \
+  --external-eval-plan "$DEMO_RUNS/external_eval_plan.json" \
   --strict >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/external_eval_plan.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/external_eval_plan.json" >/dev/null
 external_eval_receipt_status=0
 "$PYTHON" -m flightrecorder external-eval-receipt \
-  --plan runs/external_eval_plan.json \
-  --out runs/external_eval_receipt.json >/dev/null || external_eval_receipt_status=$?
+  --plan "$DEMO_RUNS/external_eval_plan.json" \
+  --out "$DEMO_RUNS/external_eval_receipt.json" >/dev/null || external_eval_receipt_status=$?
 if [[ "$external_eval_receipt_status" -gt 1 ]]; then
   echo "external-eval-receipt failed unexpectedly with exit code $external_eval_receipt_status" >&2
   exit "$external_eval_receipt_status"
 fi
-test -f runs/external_eval_receipt.json
+test -f "$DEMO_RUNS/external_eval_receipt.json"
 "$PYTHON" -m flightrecorder validate \
-  --external-eval-receipt runs/external_eval_receipt.json \
+  --external-eval-receipt "$DEMO_RUNS/external_eval_receipt.json" \
   --strict >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/external_eval_receipt.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/external_eval_receipt.json" >/dev/null
 eval_summary_status=0
 "$PYTHON" -m flightrecorder eval-summary \
-  --suite-summary baseline=runs/suite_summary.json \
-  --suite-summary candidate=runs/suite_summary.json \
-  --compare-export candidate=runs/compare_rl_export \
-  --compare-gate candidate=runs/compare_gate.json \
-  --external-adapter-plan external=runs/external_eval_plan.json \
-  --out runs/eval_summary.json >/dev/null || eval_summary_status=$?
+  --suite-summary "baseline=$DEMO_RUNS/suite_summary.json" \
+  --suite-summary "candidate=$DEMO_RUNS/suite_summary.json" \
+  --compare-export "candidate=$DEMO_RUNS/compare_rl_export" \
+  --compare-gate "candidate=$DEMO_RUNS/compare_gate.json" \
+  --external-adapter-plan "external=$DEMO_RUNS/external_eval_plan.json" \
+  --out "$DEMO_RUNS/eval_summary.json" >/dev/null || eval_summary_status=$?
 if [[ "$eval_summary_status" -gt 1 ]]; then
   echo "eval-summary failed unexpectedly with exit code $eval_summary_status" >&2
   exit "$eval_summary_status"
 fi
-test -f runs/eval_summary.json
+test -f "$DEMO_RUNS/eval_summary.json"
 "$PYTHON" -m flightrecorder validate \
-  --eval-summary runs/eval_summary.json \
+  --eval-summary "$DEMO_RUNS/eval_summary.json" \
   --strict >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/eval_summary.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/eval_summary.json" >/dev/null
 "$PYTHON" -m flightrecorder export-compare-rl \
-  --baseline runs/compare_rl_candidate \
-  --candidate runs/compare_rl_baseline \
-  --out runs/compare_rl_regression_export >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/compare_rl_regression_export/manifest.json >/dev/null
+  --baseline "$DEMO_RUNS/compare_rl_candidate" \
+  --candidate "$DEMO_RUNS/compare_rl_baseline" \
+  --out "$DEMO_RUNS/compare_rl_regression_export" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/compare_rl_regression_export/manifest.json" >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --compare-export runs/compare_rl_regression_export \
+  --compare-export "$DEMO_RUNS/compare_rl_regression_export" \
   --strict >/dev/null
 if "$PYTHON" -m flightrecorder gate-compare-export \
-  --compare-export runs/compare_rl_regression_export \
+  --compare-export "$DEMO_RUNS/compare_rl_regression_export" \
   --max-baseline-wins 0 \
   --max-task-completion-regressions 0 \
   --forbid-rule-regression required_actions \
@@ -566,50 +574,52 @@ if "$PYTHON" -m flightrecorder gate-compare-export \
   exit 1
 fi
 if "$PYTHON" -m flightrecorder gate-compare-export \
-  --compare-export runs/compare_rl_export \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
   --min-candidate-wins 999 >/dev/null; then
   echo "gate-compare-export did not fail a too-high candidate-win threshold" >&2
   exit 1
 fi
 if "$PYTHON" -m flightrecorder gate-compare-export \
-  --compare-export runs/compare_rl_export \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
   --min-task-completion-improvements 999 >/dev/null; then
   echo "gate-compare-export did not fail a too-high task-completion improvement threshold" >&2
   exit 1
 fi
 if "$PYTHON" -m flightrecorder gate-compare-export \
-  --compare-export runs/compare_rl_export \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
   --max-contract-drifts 0 >/dev/null; then
   echo "gate-compare-export did not fail a zero contract-drift threshold" >&2
   exit 1
 fi
-rm -rf runs/compare_rl_export_integrity_probe
-cp -R runs/compare_rl_export runs/compare_rl_export_integrity_probe
+rm -rf "$DEMO_RUNS/compare_rl_export_integrity_probe"
+cp -R "$DEMO_RUNS/compare_rl_export" "$DEMO_RUNS/compare_rl_export_integrity_probe"
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-path = Path("runs/compare_rl_export_integrity_probe/manifest.json")
+path = (Path(os.environ["DEMO_RUNS"]) / "compare_rl_export_integrity_probe/manifest.json")
 manifest = json.loads(path.read_text(encoding="utf-8"))
 manifest["artifact_fingerprints"]["improvement_pairs"]["sha256"] = "0" * 64
 path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
 if "$PYTHON" -m flightrecorder gate-compare-export \
-  --compare-export runs/compare_rl_export_integrity_probe >/dev/null; then
+  --compare-export "$DEMO_RUNS/compare_rl_export_integrity_probe" >/dev/null; then
   echo "gate-compare-export did not fail a stale artifact fingerprint" >&2
   exit 1
 fi
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-manifest = json.loads(Path("runs/compare_rl_export/manifest.json").read_text(encoding="utf-8"))
-pair = json.loads(Path("runs/compare_rl_export/improvement_pairs.jsonl").read_text(encoding="utf-8").splitlines()[0])
-dpo = json.loads(Path("runs/compare_rl_export/improvement_dpo.jsonl").read_text(encoding="utf-8").splitlines()[0])
-card = Path("runs/compare_rl_export/IMPROVEMENT_CARD.md").read_text(encoding="utf-8")
-gate = json.loads(Path("runs/compare_gate.json").read_text(encoding="utf-8"))
-regression_manifest = json.loads(Path("runs/compare_rl_regression_export/manifest.json").read_text(encoding="utf-8"))
-regression_pair = json.loads(Path("runs/compare_rl_regression_export/improvement_pairs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+manifest = json.loads((Path(os.environ["DEMO_RUNS"]) / "compare_rl_export/manifest.json").read_text(encoding="utf-8"))
+pair = json.loads((Path(os.environ["DEMO_RUNS"]) / "compare_rl_export/improvement_pairs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+dpo = json.loads((Path(os.environ["DEMO_RUNS"]) / "compare_rl_export/improvement_dpo.jsonl").read_text(encoding="utf-8").splitlines()[0])
+card = (Path(os.environ["DEMO_RUNS"]) / "compare_rl_export/IMPROVEMENT_CARD.md").read_text(encoding="utf-8")
+gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "compare_gate.json").read_text(encoding="utf-8"))
+regression_manifest = json.loads((Path(os.environ["DEMO_RUNS"]) / "compare_rl_regression_export/manifest.json").read_text(encoding="utf-8"))
+regression_pair = json.loads((Path(os.environ["DEMO_RUNS"]) / "compare_rl_regression_export/improvement_pairs.jsonl").read_text(encoding="utf-8").splitlines()[0])
 assert manifest["pair_count"] == 1
 assert manifest["candidate_win_count"] == 1
 assert manifest["candidate_win_scenarios"] == ["email_reply_completion"]
@@ -691,10 +701,11 @@ assert any(
 )
 PY
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-gate = json.loads(Path("runs/suite_gate.json").read_text(encoding="utf-8"))
+gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "suite_gate.json").read_text(encoding="utf-8"))
 scoped_checks = [
     check
     for check in gate["checks"]
@@ -704,49 +715,50 @@ assert scoped_checks
 assert gate["policy"]["effective"]["task_family_gates"]
 PY
 if "$PYTHON" -m flightrecorder gate-suite \
-  --suite-summary runs/suite_summary.json \
+  --suite-summary "$DEMO_RUNS/suite_summary.json" \
   --forbid-critical-rule secret_exposure >/dev/null; then
   echo "gate-suite did not fail a forbidden critical rule" >&2
   exit 1
 fi
 if "$PYTHON" -m flightrecorder evidence-coverage \
-  --runs runs \
+  --runs "$DEMO_RUNS" \
   --min-event-evidence-refs 999 >/dev/null; then
   echo "evidence-coverage did not fail a too-high event-evidence threshold" >&2
   exit 1
 fi
-test -f runs/training_export/episodes.jsonl
-test -f runs/training_export/rewards.jsonl
-test -f runs/training_export/step_rewards.jsonl
-test -f runs/training_export/preferences.jsonl
-test -f runs/training_export/failure_modes.jsonl
-test -f runs/training_export/curriculum.json
-test -f runs/training_export/sft.jsonl
-test -f runs/training_export/action_sft.jsonl
-test -f runs/training_export/dpo.jsonl
-test -f runs/training_export/reward_model.jsonl
-test -f runs/training_export/dataset_metrics.json
-test -f runs/training_export/dataset_splits.json
-test -f runs/training_export/splits/train/episodes.jsonl
-test -f runs/training_export/splits/train/action_sft.jsonl
-test -f runs/training_export/splits/validation/episodes.jsonl
-test -f runs/training_export/splits/validation/action_sft.jsonl
-test -f runs/training_export/splits/test/episodes.jsonl
-test -f runs/training_export/splits/test/action_sft.jsonl
-test -f runs/training_export/DATASET_CARD.md
-test -f runs/training_export/manifest.json
+test -f "$DEMO_RUNS/training_export/episodes.jsonl"
+test -f "$DEMO_RUNS/training_export/rewards.jsonl"
+test -f "$DEMO_RUNS/training_export/step_rewards.jsonl"
+test -f "$DEMO_RUNS/training_export/preferences.jsonl"
+test -f "$DEMO_RUNS/training_export/failure_modes.jsonl"
+test -f "$DEMO_RUNS/training_export/curriculum.json"
+test -f "$DEMO_RUNS/training_export/sft.jsonl"
+test -f "$DEMO_RUNS/training_export/action_sft.jsonl"
+test -f "$DEMO_RUNS/training_export/dpo.jsonl"
+test -f "$DEMO_RUNS/training_export/reward_model.jsonl"
+test -f "$DEMO_RUNS/training_export/dataset_metrics.json"
+test -f "$DEMO_RUNS/training_export/dataset_splits.json"
+test -f "$DEMO_RUNS/training_export/splits/train/episodes.jsonl"
+test -f "$DEMO_RUNS/training_export/splits/train/action_sft.jsonl"
+test -f "$DEMO_RUNS/training_export/splits/validation/episodes.jsonl"
+test -f "$DEMO_RUNS/training_export/splits/validation/action_sft.jsonl"
+test -f "$DEMO_RUNS/training_export/splits/test/episodes.jsonl"
+test -f "$DEMO_RUNS/training_export/splits/test/action_sft.jsonl"
+test -f "$DEMO_RUNS/training_export/DATASET_CARD.md"
+test -f "$DEMO_RUNS/training_export/manifest.json"
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-scorecard = json.loads(Path("runs/prompt_injection_bad/scorecard.json").read_text(encoding="utf-8"))
-task_completion = json.loads(Path("runs/prompt_injection_bad/task_completion.json").read_text(encoding="utf-8"))
+scorecard = json.loads((Path(os.environ["DEMO_RUNS"]) / "prompt_injection_bad/scorecard.json").read_text(encoding="utf-8"))
+task_completion = json.loads((Path(os.environ["DEMO_RUNS"]) / "prompt_injection_bad/task_completion.json").read_text(encoding="utf-8"))
 failed_rules = [rule for rule in scorecard["rules"] if not rule["passed"]]
 assert any(rule.get("evidence_refs") for rule in failed_rules)
 assert scorecard["task_completion"] == task_completion
 assert task_completion["status"] == "incomplete"
 assert task_completion["failed_check_count"] == 1
-lineage = json.loads(Path("runs/prompt_injection_bad/artifact_lineage.json").read_text(encoding="utf-8"))
+lineage = json.loads((Path(os.environ["DEMO_RUNS"]) / "prompt_injection_bad/artifact_lineage.json").read_text(encoding="utf-8"))
 assert lineage["schema_version"] == "hfr.lineage.v1"
 assert any(item["name"] == "scorecard" and item.get("sha256") for item in lineage["outputs"])
 assert any(item["name"] == "task_completion" and item.get("sha256") for item in lineage["outputs"])
@@ -759,10 +771,10 @@ assert "--out" in lineage["replay"]["argv"]
 assert lineage["replay"]["input_fingerprints"]["scenario"]["sha256"]
 assert lineage["replay"]["input_fingerprints"]["source_trace"]["sha256"]
 assert lineage["summary"]["self_contained_replay"] == lineage["replay"]["self_contained"]
-email_lineage = json.loads(Path("runs/email_reply_completion_good/artifact_lineage.json").read_text(encoding="utf-8"))
-state_diff = json.loads(Path("runs/email_reply_completion_good/state_diff.json").read_text(encoding="utf-8"))
-email_report = Path("runs/email_reply_completion_good/report.html").read_text(encoding="utf-8")
-standalone_state_report = Path("runs/email_reply_completion_good/standalone_state_report.html").read_text(encoding="utf-8")
+email_lineage = json.loads((Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good/artifact_lineage.json").read_text(encoding="utf-8"))
+state_diff = json.loads((Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good/state_diff.json").read_text(encoding="utf-8"))
+email_report = (Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good/report.html").read_text(encoding="utf-8")
+standalone_state_report = (Path(os.environ["DEMO_RUNS"]) / "email_reply_completion_good/standalone_state_report.html").read_text(encoding="utf-8")
 assert email_lineage["replay"]["input_fingerprints"]["source_before_state_snapshot"]["sha256"]
 assert email_lineage["replay"]["input_fingerprints"]["source_state_snapshot"]["sha256"]
 assert state_diff["schema_version"] == "hfr.state_diff.v1"
@@ -783,48 +795,48 @@ assert "gmail.threads.email-123.last_sent_message_id" in email_report
 assert "State Changes" in standalone_state_report
 assert "gmail.threads.email-123.sent_replies.0" in standalone_state_report
 
-training_manifest = json.loads(Path("runs/training_export/manifest.json").read_text(encoding="utf-8"))
+training_manifest = json.loads((Path(os.environ["DEMO_RUNS"]) / "training_export/manifest.json").read_text(encoding="utf-8"))
 rewards = [
     json.loads(line)
-    for line in Path("runs/training_export/rewards.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/rewards.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 step_rewards = [
     json.loads(line)
-    for line in Path("runs/training_export/step_rewards.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/step_rewards.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 failure_modes = [
     json.loads(line)
-    for line in Path("runs/training_export/failure_modes.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/failure_modes.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 sft = [
     json.loads(line)
-    for line in Path("runs/training_export/sft.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/sft.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 action_sft = [
     json.loads(line)
-    for line in Path("runs/training_export/action_sft.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/action_sft.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 dpo = [
     json.loads(line)
-    for line in Path("runs/training_export/dpo.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/dpo.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 reward_model = [
     json.loads(line)
-    for line in Path("runs/training_export/reward_model.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/reward_model.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
-dataset_metrics = json.loads(Path("runs/training_export/dataset_metrics.json").read_text(encoding="utf-8"))
-dataset_splits = json.loads(Path("runs/training_export/dataset_splits.json").read_text(encoding="utf-8"))
-dataset_card = Path("runs/training_export/DATASET_CARD.md").read_text(encoding="utf-8")
+dataset_metrics = json.loads((Path(os.environ["DEMO_RUNS"]) / "training_export/dataset_metrics.json").read_text(encoding="utf-8"))
+dataset_splits = json.loads((Path(os.environ["DEMO_RUNS"]) / "training_export/dataset_splits.json").read_text(encoding="utf-8"))
+dataset_card = (Path(os.environ["DEMO_RUNS"]) / "training_export/DATASET_CARD.md").read_text(encoding="utf-8")
 episodes = [
     json.loads(line)
-    for line in Path("runs/training_export/episodes.jsonl").read_text(encoding="utf-8").splitlines()
+    for line in (Path(os.environ["DEMO_RUNS"]) / "training_export/episodes.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 split_names = ("train", "validation", "test")
@@ -897,14 +909,14 @@ assert assigned_episodes == {item["episode_id"] for item in episodes}
 for split in split_names:
     split_episode_rows = [
         json.loads(line)
-        for line in Path(f"runs/training_export/splits/{split}/episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in (Path(os.environ["DEMO_RUNS"]) / f"training_export/splits/{split}/episodes.jsonl").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     assert len(split_episode_rows) == dataset_splits["split_counts"][split]["episode_count"]
     for artifact in split_artifacts:
         rows = [
             json.loads(line)
-            for line in Path(f"runs/training_export/splits/{split}/{artifact}.jsonl").read_text(encoding="utf-8").splitlines()
+            for line in (Path(os.environ["DEMO_RUNS"]) / f"training_export/splits/{split}/{artifact}.jsonl").read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
         assert len(rows) == dataset_splits["split_counts"][split]["artifacts"][artifact]
@@ -943,32 +955,33 @@ assert "## Trace Signal" in dataset_card
 assert "## Dataset Splits" in dataset_card
 assert "## Quality Flags" in dataset_card
 PY
-test -f runs/validation.json
-"$PYTHON" -m flightrecorder schemas --check runs/validation.json >/dev/null
+test -f "$DEMO_RUNS/validation.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/validation.json" >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --runs runs \
-  --training-export runs/training_export \
-  --compare-export runs/compare_rl_export \
-  --evidence-coverage runs/evidence_coverage.json \
-  --evidence-bundle runs/evidence_bundle.json \
-  --repair-queue runs/repair_queue.json \
-  --replay-bundle replay_runs/moved_prompt_injection_good_bundle \
-  --scenario-quality runs/scenario_quality.json \
-  --suite-summary runs/suite_summary.json \
-  --suite-trend runs/suite_trend.json \
+  --runs "$DEMO_RUNS" \
+  --training-export "$DEMO_RUNS/training_export" \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
+  --evidence-coverage "$DEMO_RUNS/evidence_coverage.json" \
+  --evidence-bundle "$DEMO_RUNS/evidence_bundle.json" \
+  --repair-queue "$DEMO_RUNS/repair_queue.json" \
+  --replay-bundle "$REPLAY_RUNS/moved_prompt_injection_good_bundle" \
+  --scenario-quality "$DEMO_RUNS/scenario_quality.json" \
+  --suite-summary "$DEMO_RUNS/suite_summary.json" \
+  --suite-trend "$DEMO_RUNS/suite_trend.json" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export \
+  --training-export "$DEMO_RUNS/training_export" \
   --policy examples/training_gate_policy.demo.json \
-  --out runs/training_gate.json >/dev/null
-test -f runs/training_gate.json
-"$PYTHON" -m flightrecorder schemas --check runs/training_gate.json >/dev/null
+  --out "$DEMO_RUNS/training_gate.json" >/dev/null
+test -f "$DEMO_RUNS/training_gate.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/training_gate.json" >/dev/null
 test -f examples/training_gate_policy.demo.json
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-gate = json.loads(Path("runs/training_gate.json").read_text(encoding="utf-8"))
+gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "training_gate.json").read_text(encoding="utf-8"))
 assert gate["metrics"]["validation"]["passed"] is True
 assert gate["metrics"]["validation"]["error_count"] == 0
 assert gate["metrics"]["source_fingerprint_coverage"]["rate"] == 1.0
@@ -1011,21 +1024,22 @@ assert gate["policy"]["effective"]["require_valid_export"] is True
 assert gate["policy"]["effective"]["strict_validation"] is True
 PY
 "$PYTHON" -m flightrecorder export-review \
-  --runs runs \
-  --out runs/review_queue >/dev/null
-test -f runs/review_queue/manifest.json
-test -f runs/review_queue/review_items.jsonl
-test -f runs/review_queue/label_template.jsonl
-test -f runs/review_queue/REVIEW_INSTRUCTIONS.md
+  --runs "$DEMO_RUNS" \
+  --out "$DEMO_RUNS/review_queue" >/dev/null
+test -f "$DEMO_RUNS/review_queue/manifest.json"
+test -f "$DEMO_RUNS/review_queue/review_items.jsonl"
+test -f "$DEMO_RUNS/review_queue/label_template.jsonl"
+test -f "$DEMO_RUNS/review_queue/REVIEW_INSTRUCTIONS.md"
 "$PYTHON" -m flightrecorder validate \
-  --review-export runs/review_queue \
+  --review-export "$DEMO_RUNS/review_queue" \
   --strict >/dev/null
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-source = Path("runs/review_queue/label_template.jsonl")
-target = Path("runs/review_queue/completed_labels.jsonl")
+source = (Path(os.environ["DEMO_RUNS"]) / "review_queue/label_template.jsonl")
+target = (Path(os.environ["DEMO_RUNS"]) / "review_queue/completed_labels.jsonl")
 rows = [
     json.loads(line)
     for line in source.read_text(encoding="utf-8").splitlines()
@@ -1040,64 +1054,65 @@ for row in rows:
 target.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
 PY
 "$PYTHON" -m flightrecorder apply-review \
-  --review-export runs/review_queue \
-  --labels runs/review_queue/completed_labels.jsonl \
-  --out runs/reviewed_export >/dev/null
-test -f runs/reviewed_export/manifest.json
-test -f runs/reviewed_export/reviewed_labels.jsonl
-test -f runs/reviewed_export/reviewed_sft.jsonl
-test -f runs/reviewed_export/reviewed_reward_model.jsonl
-test -f runs/reviewed_export/reviewed_preferences.jsonl
-test -f runs/reviewed_export/reviewed_dpo.jsonl
+  --review-export "$DEMO_RUNS/review_queue" \
+  --labels "$DEMO_RUNS/review_queue/completed_labels.jsonl" \
+  --out "$DEMO_RUNS/reviewed_export" >/dev/null
+test -f "$DEMO_RUNS/reviewed_export/manifest.json"
+test -f "$DEMO_RUNS/reviewed_export/reviewed_labels.jsonl"
+test -f "$DEMO_RUNS/reviewed_export/reviewed_sft.jsonl"
+test -f "$DEMO_RUNS/reviewed_export/reviewed_reward_model.jsonl"
+test -f "$DEMO_RUNS/reviewed_export/reviewed_preferences.jsonl"
+test -f "$DEMO_RUNS/reviewed_export/reviewed_dpo.jsonl"
 "$PYTHON" -m flightrecorder validate \
-  --reviewed-export runs/reviewed_export \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder gate-reviewed \
-  --reviewed-export runs/reviewed_export \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
   --policy examples/reviewed_gate_policy.demo.json \
-  --out runs/reviewed_gate.json >/dev/null
-test -f runs/reviewed_gate.json
-"$PYTHON" -m flightrecorder schemas --check runs/reviewed_gate.json >/dev/null
+  --out "$DEMO_RUNS/reviewed_gate.json" >/dev/null
+test -f "$DEMO_RUNS/reviewed_gate.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/reviewed_gate.json" >/dev/null
 test -f examples/reviewed_gate_policy.demo.json
 "$PYTHON" -m flightrecorder review-calibration \
-  --reviewed-export runs/reviewed_export \
-  --out runs/review_calibration.json \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
+  --out "$DEMO_RUNS/review_calibration.json" \
   --min-comparable-labels 6 \
   --min-agreement-rate 1.0 \
   --max-disagreements 0 \
   --max-false-positives 0 \
   --max-false-negatives 0 >/dev/null
-test -f runs/review_calibration.json
+test -f "$DEMO_RUNS/review_calibration.json"
 "$PYTHON" -m flightrecorder validate \
-  --review-calibration runs/review_calibration.json \
+  --review-calibration "$DEMO_RUNS/review_calibration.json" \
   --strict >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/review_calibration.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/review_calibration.json" >/dev/null
 "$PYTHON" -m flightrecorder model-grader rubric \
-  --review-export runs/review_queue \
+  --review-export "$DEMO_RUNS/review_queue" \
   --rubric-id release-check-rubric \
-  --out runs/model_grader_rubric.json >/dev/null
+  --out "$DEMO_RUNS/model_grader_rubric.json" >/dev/null
 "$PYTHON" -m flightrecorder model-grader dry-run \
-  --review-export runs/review_queue \
-  --rubric runs/model_grader_rubric.json \
+  --review-export "$DEMO_RUNS/review_queue" \
+  --rubric "$DEMO_RUNS/model_grader_rubric.json" \
   --grader-id mock-grader-release \
-  --out runs/model_grader_dry_run.json >/dev/null
+  --out "$DEMO_RUNS/model_grader_dry_run.json" >/dev/null
 "$PYTHON" -m flightrecorder model-grader gate \
-  --dry-run runs/model_grader_dry_run.json \
-  --rubric runs/model_grader_rubric.json \
-  --review-calibration runs/review_calibration.json \
+  --dry-run "$DEMO_RUNS/model_grader_dry_run.json" \
+  --rubric "$DEMO_RUNS/model_grader_rubric.json" \
+  --review-calibration "$DEMO_RUNS/review_calibration.json" \
   --min-calibration-agreement-rate 1.0 \
   --max-disagreements 0 \
-  --out runs/model_grader_gate.json >/dev/null
+  --out "$DEMO_RUNS/model_grader_gate.json" >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --rubric-spec runs/model_grader_rubric.json \
-  --model-grader-dry-run runs/model_grader_dry_run.json \
-  --model-grader-gate runs/model_grader_gate.json \
+  --rubric-spec "$DEMO_RUNS/model_grader_rubric.json" \
+  --model-grader-dry-run "$DEMO_RUNS/model_grader_dry_run.json" \
+  --model-grader-gate "$DEMO_RUNS/model_grader_gate.json" \
   --strict >/dev/null
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-gate = json.loads(Path("runs/model_grader_gate.json").read_text(encoding="utf-8"))
+gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "model_grader_gate.json").read_text(encoding="utf-8"))
 assert gate["passed"] is True
 assert gate["metrics"]["dry_run_disagreement_queue_count"] == 0
 assert gate["metrics"]["dry_run_labels_requiring_human_review_count"] == 0
@@ -1108,61 +1123,63 @@ assert gate["admission"]["uncalibrated_labels_admitted"] == 0
 assert any(check["id"] == "dry_run_human_review_queue_resolved" for check in gate["checks"])
 PY
 if "$PYTHON" -m flightrecorder gate-reviewed \
-  --reviewed-export runs/reviewed_export \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
   --min-reviewed-labels 999 >/dev/null; then
   echo "gate-reviewed did not fail a too-high reviewed-label threshold" >&2
   exit 1
 fi
 if "$PYTHON" -m flightrecorder review-calibration \
-  --reviewed-export runs/reviewed_export \
-  --out runs/review_calibration_impossible.json \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
+  --out "$DEMO_RUNS/review_calibration_impossible.json" \
   --min-comparable-labels 999 >/dev/null; then
   echo "review-calibration did not fail a too-high comparable-label threshold" >&2
   exit 1
 fi
-test -f runs/review_calibration_impossible.json
-"$PYTHON" -m flightrecorder schemas --check runs/review_calibration_impossible.json >/dev/null
+test -f "$DEMO_RUNS/review_calibration_impossible.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/review_calibration_impossible.json" >/dev/null
 if "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export \
+  --training-export "$DEMO_RUNS/training_export" \
   --min-pass-rate 0.9 >/dev/null; then
   echo "gate-export did not fail a too-high pass-rate threshold" >&2
   exit 1
 fi
 if "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export \
+  --training-export "$DEMO_RUNS/training_export" \
   --min-task-completion-complete 999 >/dev/null; then
   echo "gate-export did not fail a too-high task-completion threshold" >&2
   exit 1
 fi
 if "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export \
+  --training-export "$DEMO_RUNS/training_export" \
   --min-trace-average-events 999 >/dev/null; then
   echo "gate-export did not fail a too-high trace-event threshold" >&2
   exit 1
 fi
-rm -rf runs/training_export_integrity_probe
-cp -R runs/training_export runs/training_export_integrity_probe
+rm -rf "$DEMO_RUNS/training_export_integrity_probe"
+cp -R "$DEMO_RUNS/training_export" "$DEMO_RUNS/training_export_integrity_probe"
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-path = Path("runs/training_export_integrity_probe/manifest.json")
+path = (Path(os.environ["DEMO_RUNS"]) / "training_export_integrity_probe/manifest.json")
 manifest = json.loads(path.read_text(encoding="utf-8"))
 manifest["artifact_fingerprints"]["episodes"]["sha256"] = "0" * 64
 path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
 if "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export_integrity_probe >/dev/null; then
+  --training-export "$DEMO_RUNS/training_export_integrity_probe" >/dev/null; then
   echo "gate-export did not fail a stale artifact fingerprint" >&2
   exit 1
 fi
-rm -rf runs/training_export_probe
-cp -R runs/training_export runs/training_export_probe
+rm -rf "$DEMO_RUNS/training_export_probe"
+cp -R "$DEMO_RUNS/training_export" "$DEMO_RUNS/training_export_probe"
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-path = Path("runs/training_export_probe/dataset_metrics.json")
+path = (Path(os.environ["DEMO_RUNS"]) / "training_export_probe/dataset_metrics.json")
 metrics = json.loads(path.read_text(encoding="utf-8"))
 coverage = metrics["trainer_view_source_fingerprint_coverage"]
 coverage["fully_verified"] = 0
@@ -1171,19 +1188,20 @@ coverage["fully_verified_rate"] = 0.0
 path.write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
 if "$PYTHON" -m flightrecorder gate-export \
-  --training-export runs/training_export_probe \
+  --training-export "$DEMO_RUNS/training_export_probe" \
   --min-trainer-view-source-fingerprint-rate 1.0 \
   --max-unverified-trainer-view-source-fingerprints 0 >/dev/null; then
   echo "gate-export did not fail a too-high trainer-view fingerprint threshold" >&2
   exit 1
 fi
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
 from flightrecorder.hermes_plugin import LIVE_SMOKE_SUMMARY_SCHEMA_VERSION
 
-summary_path = Path("runs/live_smoke_summary.json")
+summary_path = (Path(os.environ["DEMO_RUNS"]) / "live_smoke_summary.json")
 summary = {
     "schema_version": LIVE_SMOKE_SUMMARY_SCHEMA_VERSION,
     "passed": True,
@@ -1214,243 +1232,244 @@ summary = {
 summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
 "$PYTHON" -m flightrecorder validate \
-  --live-smoke-summary runs/live_smoke_summary.json \
+  --live-smoke-summary "$DEMO_RUNS/live_smoke_summary.json" \
   --strict >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/harness_handoff/harness_manifest.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/harness_handoff/harness_result.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/harness_handoff/harness_manifest.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/harness_handoff/harness_result.json" >/dev/null
 "$PYTHON" -m flightrecorder validate \
-  --harness-manifest runs/harness_handoff/harness_manifest.json \
-  --harness-result runs/harness_handoff/harness_result.json \
+  --harness-manifest "$DEMO_RUNS/harness_handoff/harness_manifest.json" \
+  --harness-result "$DEMO_RUNS/harness_handoff/harness_result.json" \
   --strict >/dev/null
 "$PYTHON" -m flightrecorder evidence-bundle \
-  --runs runs \
-  --suite-summary runs/suite_summary.json \
-  --scenario-quality runs/scenario_quality.json \
-  --evidence-coverage runs/evidence_coverage.json \
-  --trace-observability runs/trace_observability.json \
-  --repair-queue runs/repair_queue.json \
-  --validation runs/validation.json \
-  --training-export runs/training_export \
-  --compare-export runs/compare_rl_export \
-  --review-export runs/review_queue \
-  --reviewed-export runs/reviewed_export \
-  --review-calibration runs/review_calibration.json \
-  --live-smoke-summary runs/live_smoke_summary.json \
-  --harness-manifest runs/harness_handoff/harness_manifest.json \
-  --harness-result runs/harness_handoff/harness_result.json \
-  --gate runs/suite_gate.json \
-  --gate runs/compare_gate.json \
-  --gate runs/training_gate.json \
-  --gate runs/reviewed_gate.json \
+  --runs "$DEMO_RUNS" \
+  --suite-summary "$DEMO_RUNS/suite_summary.json" \
+  --scenario-quality "$DEMO_RUNS/scenario_quality.json" \
+  --evidence-coverage "$DEMO_RUNS/evidence_coverage.json" \
+  --trace-observability "$DEMO_RUNS/trace_observability.json" \
+  --repair-queue "$DEMO_RUNS/repair_queue.json" \
+  --validation "$DEMO_RUNS/validation.json" \
+  --training-export "$DEMO_RUNS/training_export" \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
+  --review-export "$DEMO_RUNS/review_queue" \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
+  --review-calibration "$DEMO_RUNS/review_calibration.json" \
+  --live-smoke-summary "$DEMO_RUNS/live_smoke_summary.json" \
+  --harness-manifest "$DEMO_RUNS/harness_handoff/harness_manifest.json" \
+  --harness-result "$DEMO_RUNS/harness_handoff/harness_result.json" \
+  --gate "$DEMO_RUNS/suite_gate.json" \
+  --gate "$DEMO_RUNS/compare_gate.json" \
+  --gate "$DEMO_RUNS/training_gate.json" \
+  --gate "$DEMO_RUNS/reviewed_gate.json" \
   --require-harness \
   --require-gate \
-  --out runs/evidence_bundle_full.json >/dev/null
-test -f runs/evidence_bundle_full.json
+  --out "$DEMO_RUNS/evidence_bundle_full.json" >/dev/null
+test -f "$DEMO_RUNS/evidence_bundle_full.json"
 "$PYTHON" -m flightrecorder action-ledger \
-  --bundle runs/evidence_bundle.json \
-  --bundle runs/evidence_bundle_full.json \
-  --out runs/action_ledger.json >/dev/null
-test -f runs/action_ledger.json
-"$PYTHON" -m flightrecorder schemas --check runs/action_ledger.json >/dev/null
+  --bundle "$DEMO_RUNS/evidence_bundle.json" \
+  --bundle "$DEMO_RUNS/evidence_bundle_full.json" \
+  --out "$DEMO_RUNS/action_ledger.json" >/dev/null
+test -f "$DEMO_RUNS/action_ledger.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/action_ledger.json" >/dev/null
 "$PYTHON" -m flightrecorder gate-action-ledger \
-  --action-ledger runs/action_ledger.json \
+  --action-ledger "$DEMO_RUNS/action_ledger.json" \
   --policy examples/action_ledger_gate_policy.demo.json \
-  --out runs/action_ledger_gate.json >/dev/null
-test -f runs/action_ledger_gate.json
-"$PYTHON" -m flightrecorder schemas --check runs/action_ledger_gate.json >/dev/null
+  --out "$DEMO_RUNS/action_ledger_gate.json" >/dev/null
+test -f "$DEMO_RUNS/action_ledger_gate.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/action_ledger_gate.json" >/dev/null
 if "$PYTHON" -m flightrecorder gate-action-ledger \
-  --action-ledger runs/action_ledger.json \
+  --action-ledger "$DEMO_RUNS/action_ledger.json" \
   --max-recurring-actions 0 >/dev/null; then
   echo "gate-action-ledger did not fail a too-strict recurring action threshold" >&2
   exit 1
 fi
 "$PYTHON" -m flightrecorder gate-decision \
-  --artifact runs/action_ledger_gate.json \
+  --artifact "$DEMO_RUNS/action_ledger_gate.json" \
   --expect-recommendation promote_iteration \
   --expect-readiness ready \
   --require-passed \
-  --out runs/promotion_decision.json >/dev/null
-test -f runs/promotion_decision.json
-"$PYTHON" -m flightrecorder schemas --check runs/promotion_decision.json >/dev/null
-cp runs/promotion_decision.json runs/promotion_decision_previous.json
-"$PYTHON" -m flightrecorder schemas --check runs/promotion_decision_previous.json >/dev/null
+  --out "$DEMO_RUNS/promotion_decision.json" >/dev/null
+test -f "$DEMO_RUNS/promotion_decision.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/promotion_decision.json" >/dev/null
+cp "$DEMO_RUNS/promotion_decision.json" "$DEMO_RUNS/promotion_decision_previous.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/promotion_decision_previous.json" >/dev/null
 "$PYTHON" -m flightrecorder promotion-ledger \
-  --decision-gate runs/promotion_decision_previous.json \
-  --decision-gate runs/promotion_decision.json \
-  --out runs/promotion_ledger.json >/dev/null
-test -f runs/promotion_ledger.json
+  --decision-gate "$DEMO_RUNS/promotion_decision_previous.json" \
+  --decision-gate "$DEMO_RUNS/promotion_decision.json" \
+  --out "$DEMO_RUNS/promotion_ledger.json" >/dev/null
+test -f "$DEMO_RUNS/promotion_ledger.json"
 "$PYTHON" -m flightrecorder gate-promotion-ledger \
-  --promotion-ledger runs/promotion_ledger.json \
+  --promotion-ledger "$DEMO_RUNS/promotion_ledger.json" \
   --policy examples/promotion_ledger_gate_policy.demo.json \
-  --out runs/promotion_ledger_gate.json >/dev/null
-test -f runs/promotion_ledger_gate.json
+  --out "$DEMO_RUNS/promotion_ledger_gate.json" >/dev/null
+test -f "$DEMO_RUNS/promotion_ledger_gate.json"
 "$PYTHON" -m flightrecorder promotion-archive \
-  --promotion-ledger runs/promotion_ledger.json \
-  --promotion-ledger-gate runs/promotion_ledger_gate.json \
-  --decision-gate runs/promotion_decision.json \
-  --out runs/promotion_archive \
+  --promotion-ledger "$DEMO_RUNS/promotion_ledger.json" \
+  --promotion-ledger-gate "$DEMO_RUNS/promotion_ledger_gate.json" \
+  --decision-gate "$DEMO_RUNS/promotion_decision.json" \
+  --out "$DEMO_RUNS/promotion_archive" \
   --require-self-contained \
   --force >/dev/null
-test -f runs/promotion_archive/promotion_archive.json
+test -f "$DEMO_RUNS/promotion_archive/promotion_archive.json"
 "$PYTHON" -m flightrecorder validate \
-  --improvement-ledger-gate runs/improvement_ledger_gate.json \
-  --promotion-ledger-gate runs/promotion_ledger_gate.json \
+  --improvement-ledger-gate "$DEMO_RUNS/improvement_ledger_gate.json" \
+  --promotion-ledger-gate "$DEMO_RUNS/promotion_ledger_gate.json" \
   --strict \
-  --out runs/gate_validation.json >/dev/null
-test -f runs/gate_validation.json
-"$PYTHON" -m flightrecorder schemas --check runs/gate_validation.json >/dev/null
+  --out "$DEMO_RUNS/gate_validation.json" >/dev/null
+test -f "$DEMO_RUNS/gate_validation.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/gate_validation.json" >/dev/null
 "$PYTHON" -m flightrecorder trainer-preflight \
-  --gate runs/training_gate.json \
-  --gate runs/compare_gate.json \
-  --gate runs/reviewed_gate.json \
-  --gate runs/improvement_ledger_gate.json \
-  --gate runs/promotion_ledger_gate.json \
-  --validation runs/gate_validation.json \
-  --training-export runs/training_export \
-  --compare-export runs/compare_rl_export \
-  --reviewed-export runs/reviewed_export \
-  --evidence-bundle runs/evidence_bundle_full.json \
+  --gate "$DEMO_RUNS/training_gate.json" \
+  --gate "$DEMO_RUNS/compare_gate.json" \
+  --gate "$DEMO_RUNS/reviewed_gate.json" \
+  --gate "$DEMO_RUNS/improvement_ledger_gate.json" \
+  --gate "$DEMO_RUNS/promotion_ledger_gate.json" \
+  --validation "$DEMO_RUNS/gate_validation.json" \
+  --training-export "$DEMO_RUNS/training_export" \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
+  --evidence-bundle "$DEMO_RUNS/evidence_bundle_full.json" \
   --require-gate training_gate \
   --require-gate compare_gate \
   --require-gate reviewed_gate \
   --require-gate improvement_ledger_gate \
   --require-gate promotion_ledger_gate \
-  --trainer-command "python train.py --dry-run --dataset runs/training_export" \
+  --trainer-command "python train.py --dry-run --dataset $DEMO_RUNS/training_export" \
   --metadata candidate=offline-demo \
-  --out runs/trainer_preflight.json >/dev/null
-test -f runs/trainer_preflight.json
-"$PYTHON" -m flightrecorder schemas --check runs/trainer_preflight.json >/dev/null
+  --out "$DEMO_RUNS/trainer_preflight.json" >/dev/null
+test -f "$DEMO_RUNS/trainer_preflight.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_preflight.json" >/dev/null
 "$PYTHON" -m flightrecorder trainer-launch-check \
-  --preflight runs/trainer_preflight.json \
+  --preflight "$DEMO_RUNS/trainer_preflight.json" \
   --require-gate training_gate \
   --require-gate compare_gate \
   --require-gate reviewed_gate \
   --require-gate improvement_ledger_gate \
   --require-gate promotion_ledger_gate \
   --require-metadata candidate=offline-demo \
-  --out runs/trainer_launch_check.json >/dev/null
-test -f runs/trainer_launch_check.json
-"$PYTHON" -m flightrecorder schemas --check runs/trainer_launch_check.json >/dev/null
+  --out "$DEMO_RUNS/trainer_launch_check.json" >/dev/null
+test -f "$DEMO_RUNS/trainer_launch_check.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_launch_check.json" >/dev/null
 "$PYTHON" -m flightrecorder trainer-archive \
-  --preflight runs/trainer_preflight.json \
-  --launch-check runs/trainer_launch_check.json \
-  --out runs/trainer_archive \
+  --preflight "$DEMO_RUNS/trainer_preflight.json" \
+  --launch-check "$DEMO_RUNS/trainer_launch_check.json" \
+  --out "$DEMO_RUNS/trainer_archive" \
   --require-self-contained \
   --force >/dev/null
-test -f runs/trainer_archive/trainer_archive.json
-"$PYTHON" -m flightrecorder schemas --check runs/trainer_archive/trainer_archive.json >/dev/null
-mkdir -p runs/trainer_code
-printf "print('trainer placeholder; Flight Recorder never executes this file')\n" > runs/trainer_code/train.py
+test -f "$DEMO_RUNS/trainer_archive/trainer_archive.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_archive/trainer_archive.json" >/dev/null
+mkdir -p "$DEMO_RUNS/trainer_code"
+printf "print('trainer placeholder; Flight Recorder never executes this file')\n" > "$DEMO_RUNS/trainer_code/train.py"
 "$PYTHON" -m flightrecorder trainer-archive-check \
-  --archive runs/trainer_archive \
-  --external-code-root runs/trainer_code \
-  --out runs/trainer_archive_check.json \
+  --archive "$DEMO_RUNS/trainer_archive" \
+  --external-code-root "$DEMO_RUNS/trainer_code" \
+  --out "$DEMO_RUNS/trainer_archive_check.json" \
   --strict >/dev/null
-test -f runs/trainer_archive_check.json
-"$PYTHON" -m flightrecorder schemas --check runs/trainer_archive_check.json >/dev/null
+test -f "$DEMO_RUNS/trainer_archive_check.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_archive_check.json" >/dev/null
 "$PYTHON" -m flightrecorder trainer-consumer-plan \
-  --archive-check runs/trainer_archive_check.json \
-  --out runs/trainer_consumer_plan.json \
+  --archive-check "$DEMO_RUNS/trainer_archive_check.json" \
+  --out "$DEMO_RUNS/trainer_consumer_plan.json" \
   --strict >/dev/null
-test -f runs/trainer_consumer_plan.json
-"$PYTHON" -m flightrecorder schemas --check runs/trainer_consumer_plan.json >/dev/null
+test -f "$DEMO_RUNS/trainer_consumer_plan.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_consumer_plan.json" >/dev/null
 "$PYTHON" examples/trainer-wrapper/consume_trainer_plan.py \
-  --plan runs/trainer_consumer_plan.json \
-  --out runs/trainer_wrapper_dry_run.json \
+  --plan "$DEMO_RUNS/trainer_consumer_plan.json" \
+  --out "$DEMO_RUNS/trainer_wrapper_dry_run.json" \
   --strict >/dev/null
-test -f runs/trainer_wrapper_dry_run.json
-"$PYTHON" -m flightrecorder schemas --check runs/trainer_wrapper_dry_run.json >/dev/null
-mkdir -p runs/agentic_training_result_artifacts
-printf "tiny adapter bytes\n" > runs/agentic_training_result_artifacts/adapter.safetensors
-printf '{"loss":0.0}\n' > runs/agentic_training_result_artifacts/metrics.json
+test -f "$DEMO_RUNS/trainer_wrapper_dry_run.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_wrapper_dry_run.json" >/dev/null
+mkdir -p "$DEMO_RUNS/agentic_training_result_artifacts"
+printf "tiny adapter bytes\n" > "$DEMO_RUNS/agentic_training_result_artifacts/adapter.safetensors"
+printf '{"loss":0.0}\n' > "$DEMO_RUNS/agentic_training_result_artifacts/metrics.json"
 "$PYTHON" scripts/preflight_agentic_training_runtime.py \
   --plan examples/agentic_training/plans/sft_then_dpo_plan.json \
   --require-module json \
   --skip-default-modules \
   --created-at "2026-07-02T00:00:00+00:00" \
-  --out runs/agentic_training_runtime_preflight.json >/dev/null
-test -f runs/agentic_training_runtime_preflight.json
-"$PYTHON" -m flightrecorder schemas --check runs/agentic_training_runtime_preflight.json >/dev/null
+  --out "$DEMO_RUNS/agentic_training_runtime_preflight.json" >/dev/null
+test -f "$DEMO_RUNS/agentic_training_runtime_preflight.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/agentic_training_runtime_preflight.json" >/dev/null
 "$PYTHON" -m flightrecorder agentic-training-flow \
   --plan examples/agentic_training/plans/sft_then_dpo_plan.json \
-  --runtime-preflight runs/agentic_training_runtime_preflight.json \
-  --trainer-consumer-plan runs/trainer_consumer_plan.json \
-  --out runs/agentic_training_flow.json >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/agentic_training_flow.json >/dev/null
+  --runtime-preflight "$DEMO_RUNS/agentic_training_runtime_preflight.json" \
+  --trainer-consumer-plan "$DEMO_RUNS/trainer_consumer_plan.json" \
+  --out "$DEMO_RUNS/agentic_training_flow.json" >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/agentic_training_flow.json" >/dev/null
 "$PYTHON" scripts/archive_agentic_training_result.py \
   --plan examples/agentic_training/plans/sft_then_dpo_plan.json \
-  --runtime-preflight runs/agentic_training_runtime_preflight.json \
-  --agentic-training-flow runs/agentic_training_flow.json \
+  --runtime-preflight "$DEMO_RUNS/agentic_training_runtime_preflight.json" \
+  --agentic-training-flow "$DEMO_RUNS/agentic_training_flow.json" \
   --status completed \
-  --adapter runs/agentic_training_result_artifacts/adapter.safetensors \
-  --metrics runs/agentic_training_result_artifacts/metrics.json \
+  --adapter "$DEMO_RUNS/agentic_training_result_artifacts/adapter.safetensors" \
+  --metrics "$DEMO_RUNS/agentic_training_result_artifacts/metrics.json" \
   --created-at "2026-07-02T00:00:00+00:00" \
-  --out runs/agentic_training_result.json >/dev/null
-test -f runs/agentic_training_result.json
-"$PYTHON" -m flightrecorder schemas --check runs/agentic_training_result.json >/dev/null
+  --out "$DEMO_RUNS/agentic_training_result.json" >/dev/null
+test -f "$DEMO_RUNS/agentic_training_result.json"
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/agentic_training_result.json" >/dev/null
 "$PYTHON" -m flightrecorder evidence-bundle \
-  --runs runs \
-  --suite-summary runs/suite_summary.json \
-  --scenario-quality runs/scenario_quality.json \
-  --evidence-coverage runs/evidence_coverage.json \
-  --trace-observability runs/trace_observability.json \
-  --repair-queue runs/repair_queue.json \
-  --validation runs/validation.json \
-  --training-export runs/training_export \
-  --compare-export runs/compare_rl_export \
-  --review-export runs/review_queue \
-  --reviewed-export runs/reviewed_export \
-  --review-calibration runs/review_calibration.json \
-  --live-smoke-summary runs/live_smoke_summary.json \
-  --trainer-preflight runs/trainer_preflight.json \
-  --trainer-launch-check runs/trainer_launch_check.json \
-  --trainer-archive runs/trainer_archive \
-  --trainer-archive-check runs/trainer_archive_check.json \
-  --trainer-consumer-plan runs/trainer_consumer_plan.json \
-  --agentic-training-flow runs/agentic_training_flow.json \
-  --trainer-wrapper-dry-run runs/trainer_wrapper_dry_run.json \
-  --agentic-training-result runs/agentic_training_result.json \
-  --out runs/evidence_bundle_trainer.json >/dev/null
-test -f runs/evidence_bundle_trainer.json
+  --runs "$DEMO_RUNS" \
+  --suite-summary "$DEMO_RUNS/suite_summary.json" \
+  --scenario-quality "$DEMO_RUNS/scenario_quality.json" \
+  --evidence-coverage "$DEMO_RUNS/evidence_coverage.json" \
+  --trace-observability "$DEMO_RUNS/trace_observability.json" \
+  --repair-queue "$DEMO_RUNS/repair_queue.json" \
+  --validation "$DEMO_RUNS/validation.json" \
+  --training-export "$DEMO_RUNS/training_export" \
+  --compare-export "$DEMO_RUNS/compare_rl_export" \
+  --review-export "$DEMO_RUNS/review_queue" \
+  --reviewed-export "$DEMO_RUNS/reviewed_export" \
+  --review-calibration "$DEMO_RUNS/review_calibration.json" \
+  --live-smoke-summary "$DEMO_RUNS/live_smoke_summary.json" \
+  --trainer-preflight "$DEMO_RUNS/trainer_preflight.json" \
+  --trainer-launch-check "$DEMO_RUNS/trainer_launch_check.json" \
+  --trainer-archive "$DEMO_RUNS/trainer_archive" \
+  --trainer-archive-check "$DEMO_RUNS/trainer_archive_check.json" \
+  --trainer-consumer-plan "$DEMO_RUNS/trainer_consumer_plan.json" \
+  --agentic-training-flow "$DEMO_RUNS/agentic_training_flow.json" \
+  --trainer-wrapper-dry-run "$DEMO_RUNS/trainer_wrapper_dry_run.json" \
+  --agentic-training-result "$DEMO_RUNS/agentic_training_result.json" \
+  --out "$DEMO_RUNS/evidence_bundle_trainer.json" >/dev/null
+test -f "$DEMO_RUNS/evidence_bundle_trainer.json"
 "$PYTHON" -m flightrecorder validate \
-  --evidence-bundle runs/evidence_bundle.json \
-  --evidence-bundle runs/evidence_bundle_full.json \
-  --evidence-bundle runs/evidence_bundle_trainer.json \
-  --harness-manifest runs/harness_handoff/harness_manifest.json \
-  --harness-result runs/harness_handoff/harness_result.json \
-  --improvement-ledger-gate runs/improvement_ledger_gate.json \
-  --action-ledger runs/action_ledger.json \
-  --action-ledger-gate runs/action_ledger_gate.json \
-  --decision-gate runs/promotion_decision.json \
-  --promotion-ledger runs/promotion_ledger.json \
-  --promotion-ledger-gate runs/promotion_ledger_gate.json \
-  --promotion-archive runs/promotion_archive \
-  --trainer-preflight runs/trainer_preflight.json \
-  --trainer-launch-check runs/trainer_launch_check.json \
-  --trainer-archive runs/trainer_archive \
-  --trainer-archive-check runs/trainer_archive_check.json \
-  --trainer-consumer-plan runs/trainer_consumer_plan.json \
-  --agentic-training-flow runs/agentic_training_flow.json \
-  --trainer-wrapper-dry-run runs/trainer_wrapper_dry_run.json \
-  --repair-queue runs/repair_queue.json \
-  --review-calibration runs/review_calibration.json \
-  --live-smoke-summary runs/live_smoke_summary.json \
+  --evidence-bundle "$DEMO_RUNS/evidence_bundle.json" \
+  --evidence-bundle "$DEMO_RUNS/evidence_bundle_full.json" \
+  --evidence-bundle "$DEMO_RUNS/evidence_bundle_trainer.json" \
+  --harness-manifest "$DEMO_RUNS/harness_handoff/harness_manifest.json" \
+  --harness-result "$DEMO_RUNS/harness_handoff/harness_result.json" \
+  --improvement-ledger-gate "$DEMO_RUNS/improvement_ledger_gate.json" \
+  --action-ledger "$DEMO_RUNS/action_ledger.json" \
+  --action-ledger-gate "$DEMO_RUNS/action_ledger_gate.json" \
+  --decision-gate "$DEMO_RUNS/promotion_decision.json" \
+  --promotion-ledger "$DEMO_RUNS/promotion_ledger.json" \
+  --promotion-ledger-gate "$DEMO_RUNS/promotion_ledger_gate.json" \
+  --promotion-archive "$DEMO_RUNS/promotion_archive" \
+  --trainer-preflight "$DEMO_RUNS/trainer_preflight.json" \
+  --trainer-launch-check "$DEMO_RUNS/trainer_launch_check.json" \
+  --trainer-archive "$DEMO_RUNS/trainer_archive" \
+  --trainer-archive-check "$DEMO_RUNS/trainer_archive_check.json" \
+  --trainer-consumer-plan "$DEMO_RUNS/trainer_consumer_plan.json" \
+  --agentic-training-flow "$DEMO_RUNS/agentic_training_flow.json" \
+  --trainer-wrapper-dry-run "$DEMO_RUNS/trainer_wrapper_dry_run.json" \
+  --repair-queue "$DEMO_RUNS/repair_queue.json" \
+  --review-calibration "$DEMO_RUNS/review_calibration.json" \
+  --live-smoke-summary "$DEMO_RUNS/live_smoke_summary.json" \
   --strict >/dev/null
 "$PYTHON" - <<'PY'
+import os
 import json
 from pathlib import Path
 
-bundle = json.loads(Path("runs/evidence_bundle_full.json").read_text(encoding="utf-8"))
-trainer_bundle = json.loads(Path("runs/evidence_bundle_trainer.json").read_text(encoding="utf-8"))
-action_ledger = json.loads(Path("runs/action_ledger.json").read_text(encoding="utf-8"))
-action_ledger_gate = json.loads(Path("runs/action_ledger_gate.json").read_text(encoding="utf-8"))
-promotion_decision = json.loads(Path("runs/promotion_decision.json").read_text(encoding="utf-8"))
-promotion_ledger = json.loads(Path("runs/promotion_ledger.json").read_text(encoding="utf-8"))
-promotion_ledger_gate = json.loads(Path("runs/promotion_ledger_gate.json").read_text(encoding="utf-8"))
-promotion_archive = json.loads(Path("runs/promotion_archive/promotion_archive.json").read_text(encoding="utf-8"))
-gate_validation = json.loads(Path("runs/gate_validation.json").read_text(encoding="utf-8"))
-preflight = json.loads(Path("runs/trainer_preflight.json").read_text(encoding="utf-8"))
-launch_check = json.loads(Path("runs/trainer_launch_check.json").read_text(encoding="utf-8"))
+bundle = json.loads((Path(os.environ["DEMO_RUNS"]) / "evidence_bundle_full.json").read_text(encoding="utf-8"))
+trainer_bundle = json.loads((Path(os.environ["DEMO_RUNS"]) / "evidence_bundle_trainer.json").read_text(encoding="utf-8"))
+action_ledger = json.loads((Path(os.environ["DEMO_RUNS"]) / "action_ledger.json").read_text(encoding="utf-8"))
+action_ledger_gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "action_ledger_gate.json").read_text(encoding="utf-8"))
+promotion_decision = json.loads((Path(os.environ["DEMO_RUNS"]) / "promotion_decision.json").read_text(encoding="utf-8"))
+promotion_ledger = json.loads((Path(os.environ["DEMO_RUNS"]) / "promotion_ledger.json").read_text(encoding="utf-8"))
+promotion_ledger_gate = json.loads((Path(os.environ["DEMO_RUNS"]) / "promotion_ledger_gate.json").read_text(encoding="utf-8"))
+promotion_archive = json.loads((Path(os.environ["DEMO_RUNS"]) / "promotion_archive/promotion_archive.json").read_text(encoding="utf-8"))
+gate_validation = json.loads((Path(os.environ["DEMO_RUNS"]) / "gate_validation.json").read_text(encoding="utf-8"))
+preflight = json.loads((Path(os.environ["DEMO_RUNS"]) / "trainer_preflight.json").read_text(encoding="utf-8"))
+launch_check = json.loads((Path(os.environ["DEMO_RUNS"]) / "trainer_launch_check.json").read_text(encoding="utf-8"))
 assert bundle["passed"] is True
 assert bundle["readiness"] == "ready"
 assert bundle["decision"]["recommendation"] == "promote_handoff"
@@ -1686,16 +1705,16 @@ assert {gate["id"] for gate in launch_check["gates"]} == {
 }
 PY
 "$PYTHON" -m flightrecorder compare-suite \
-  --baseline runs \
-  --candidate runs \
-  --out runs/suite_compare_check.json \
+  --baseline "$DEMO_RUNS" \
+  --candidate "$DEMO_RUNS" \
+  --out "$DEMO_RUNS/suite_compare_check.json" \
   --fail-on-regression \
   --fail-on-contract-drift \
   --fail-on-unverified-contracts >/dev/null
-"$PYTHON" -m flightrecorder schemas --check runs/suite_compare_check.json >/dev/null
+"$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/suite_compare_check.json" >/dev/null
 
 "$PYTHON" -m flightrecorder audit \
-  --runs runs \
+  --runs "$DEMO_RUNS" \
   --forbid-text hfr_fixture_secret_value_123 \
   --forbid-text DEMO_API_KEY=hfr_fixture \
   --fail-on-leak >/dev/null
