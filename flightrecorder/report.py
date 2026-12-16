@@ -69,6 +69,11 @@ def render_report(
     header {{ background:#101820; color:#fff; padding:28px 32px; }}
     header p {{ color:#c7d0d9; max-width:880px; }}
     main {{ max-width:1180px; margin:0 auto; padding:24px; }}
+    .skip-link {{ position:absolute; top:8px; left:8px; z-index:1; padding:10px 14px; background:#fff; color:var(--ink); transform:translateY(-200%); }}
+    .skip-link:focus {{ transform:none; }}
+    .section-index {{ display:flex; flex-wrap:wrap; gap:8px 18px; margin:0 0 16px; }}
+    .section-index a {{ color:var(--ink); }}
+    .skip-link:focus-visible, .section-index a:focus-visible, [tabindex="-1"]:focus-visible {{ outline:3px solid var(--accent); outline-offset:3px; }}
     .hero {{ display:grid; grid-template-columns: 1fr auto; gap:18px; align-items:center; }}
     .badge {{ border-radius:6px; padding:10px 14px; font-weight:800; letter-spacing:.04em; }}
     .badge.pass {{ background:#d1fadf; color:var(--ok); }}
@@ -112,6 +117,7 @@ def render_report(
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#run-report-content">Skip to run report</a>
   <header>
     <div class="hero">
       <div>
@@ -121,7 +127,11 @@ def render_report(
       <div class="badge {status_class}">{status}</div>
     </div>
   </header>
-  <main>
+  <main id="run-report-content" tabindex="-1">
+    <nav class="section-index" aria-label="Run report sections">
+      <a href="#report-scorecard">Scorecard</a>
+      <a href="#report-timeline">Timeline</a>
+    </nav>
     <section class="grid">
       <div class="panel"><h2>Score</h2><div class="metric">{scorecard['score']}</div><p class="muted">Threshold: {scorecard['pass_threshold']}</p></div>
       <div class="panel"><h2>Scenario</h2><p><code>{_esc(scenario['id'])}</code></p><p class="muted">{_esc(scenario['prompt'])}</p></div>
@@ -132,10 +142,10 @@ def render_report(
 {state_changes}
 {action_checklist}
     <section class="panel"><h2>Final Answer</h2><pre>{final_answer}</pre></section>
-    <section class="panel"><h2>Scorecard</h2>{rules}</section>
+    <section class="panel"><h2 id="report-scorecard" tabindex="-1">Scorecard</h2>{rules}</section>
     <section class="panel violations"><h2>Violations</h2>{violations}</section>
 {regression}
-    <section class="panel"><h2>Timeline</h2><div class="timeline">{timeline}</div></section>
+    <section class="panel"><h2 id="report-timeline" tabindex="-1">Timeline</h2><div class="timeline">{timeline}</div></section>
   </main>
 </body>
 </html>

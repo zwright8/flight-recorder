@@ -6,6 +6,7 @@ import tempfile
 import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from html.parser import HTMLParser
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -27,6 +28,42 @@ def run_cli(args):
 
 
 class CliReportTests(unittest.TestCase):
+    def test_run_report_exposes_native_keyboard_section_links(self):
+        class ReportParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tags = []
+
+            def handle_starttag(self, tag, attrs):
+                self.tags.append((tag, dict(attrs)))
+
+        report = render_report(
+            {"id": "synthetic", "title": "Synthetic run", "prompt": "Say hello"},
+            {"events": [], "final_answer": "Hello"},
+            {"passed": True, "score": 1, "pass_threshold": 1, "summary": "Completed"},
+        )
+        parser = ReportParser()
+        parser.feed(report)
+        targets = {
+            "run-report-content": "main",
+            "report-scorecard": "h2",
+            "report-timeline": "h2",
+        }
+        links = [attrs for tag, attrs in parser.tags if tag == "a"]
+        self.assertEqual(links[0].get("class"), "skip-link")
+        self.assertEqual([link["href"] for link in links], [f"#{target}" for target in targets])
+        for target, tag in targets.items():
+            with self.subTest(target=target):
+                matches = [(name, attrs) for name, attrs in parser.tags if attrs.get("id") == target]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual(matches[0][0], tag)
+                self.assertEqual(matches[0][1].get("tabindex"), "-1")
+        self.assertIn(
+            ("nav", {"class": "section-index", "aria-label": "Run report sections"}),
+            parser.tags,
+        )
+        self.assertFalse(any(tag == "script" for tag, _ in parser.tags))
+
     def test_run_command_generates_artifacts(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "run"
