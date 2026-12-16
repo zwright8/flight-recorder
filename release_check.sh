@@ -1036,9 +1036,25 @@ assert gate["policy"]["effective"]["require_trace_event_types"] == ["assistant_m
 assert gate["policy"]["effective"]["require_valid_export"] is True
 assert gate["policy"]["effective"]["strict_validation"] is True
 PY
-"$PYTHON" -m flightrecorder export-review \
-  --runs "$DEMO_RUNS" \
-  --out "$DEMO_RUNS/review_queue" >/dev/null
+# Keep the review source closure limited to scored run evidence. The demo
+# directory also contains trainer archives and aggregate outputs that are not
+# review inputs and should not enter the rubric's bounded evidence snapshot.
+review_sources="$RELEASE_ROOT/review-sources"
+mkdir -- "$review_sources"
+for run in "$DEMO_RUNS"/*; do
+  [[ -d "$run" && -f "$run/normalized_trace.json" && -f "$run/scorecard.json" ]] || continue
+  review_run="$review_sources/${run##*/}"
+  mkdir -- "$review_run"
+  cp -- "$run/normalized_trace.json" "$run/scorecard.json" "$review_run/"
+  for artifact in report.html artifact_lineage.json; do
+    if [[ -f "$run/$artifact" ]]; then
+      cp -- "$run/$artifact" "$review_run/"
+    fi
+  done
+done
+quiet_release_probe "$PYTHON" -m flightrecorder export-review \
+  --runs "$review_sources" \
+  --out "$DEMO_RUNS/review_queue"
 test -f "$DEMO_RUNS/review_queue/manifest.json"
 test -f "$DEMO_RUNS/review_queue/review_items.jsonl"
 test -f "$DEMO_RUNS/review_queue/label_template.jsonl"
