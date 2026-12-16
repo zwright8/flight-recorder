@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from ..trace_formats import TRACE_FORMAT_CHOICES as _TRACE_FORMAT_CHOICES
+
 
 RUN_SUITE_SCHEMA_VERSION = "hfr.run_suite.v1"
 
@@ -14,16 +16,7 @@ GOAL3_HANDOFF_SCHEMA_VERSION = "hfr.goal3_handoff.v1"
 FAMILY_SUFFIX_RE = re.compile(r"([_-](good|bad|pass|fail|passing|failing|chosen|rejected))+$", re.IGNORECASE)
 
 
-TRACE_FORMAT_CHOICES = [
-    "auto",
-    "trajectory_jsonl",
-    "observer_jsonl",
-    "openclaw_jsonl",
-    "coven_jsonl",
-    "atof_jsonl",
-    "atif_json",
-    "normalized_json",
-]
+TRACE_FORMAT_CHOICES = list(_TRACE_FORMAT_CHOICES)
 
 
 _OPTIONAL_RUN_ARTIFACTS = (

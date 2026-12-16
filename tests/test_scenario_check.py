@@ -8,6 +8,7 @@ from io import StringIO
 from pathlib import Path
 
 from flightrecorder.cli import main
+from flightrecorder.scenario_check import check_scenarios
 from flightrecorder.schema import load_scenario, resolve_trace_path
 from flightrecorder.state import resolve_before_state_snapshot_path, resolve_state_snapshot_path
 
@@ -21,6 +22,26 @@ def run_cli(args):
 
 
 class ScenarioCheckTests(unittest.TestCase):
+    def test_check_scenarios_suggests_known_keys_without_rejecting_extensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "example.json"
+            payload = {"id": "example", "title": "Example", "prompt": "x", "policy": {}}
+            payload["scoring"] = {"pass_thresold": 70, "custom_weight": 2}
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            loaded = load_scenario(path)["scoring"]
+            self.assertEqual(loaded["pass_threshold"], 90)
+            self.assertEqual(loaded["pass_thresold"], 70)
+            self.assertEqual(loaded["custom_weight"], 2)
+            warnings = check_scenarios(root)["scenarios"][0]["warnings"]
+            self.assertIn("Unrecognized scoring key 'pass_thresold'; did you mean 'pass_threshold'?", warnings)
+            self.assertFalse(any("custom_weight" in warning for warning in warnings))
+
+            payload["scoring"] = {"pass_threshold": 70, "custom_weight": 2}
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            warnings = check_scenarios(root)["scenarios"][0]["warnings"]
+            self.assertFalse(any("scoring key" in warning for warning in warnings))
+
     def test_check_scenarios_accepts_bundled_suite(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "scenario_check.json"

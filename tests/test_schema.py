@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flightrecorder.schema import ScenarioError, load_scenario
+from flightrecorder.schema import ScenarioError, load_scenario, resolve_trace_path
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +44,32 @@ class ScenarioSchemaTests(unittest.TestCase):
 
                 with self.assertRaisesRegex(ScenarioError, rf"Scenario {field} must be a non-empty string"):
                     load_scenario(path)
+
+    def test_trace_descriptor_fields_are_validated_when_present(self):
+        for descriptor, field in (
+            ({"path": 42}, "path"),
+            ({"path": "  "}, "path"),
+            ({"format": "unrecognized"}, "format"),
+            ({"format": ["auto"]}, "format"),
+        ):
+            with self.subTest(trace=descriptor), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "scenario.json"
+                payload = {"id": "trace", "title": "Trace", "prompt": "x", "policy": {}, "trace": descriptor}
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                with self.assertRaisesRegex(ScenarioError, rf"Scenario trace\.{field}"):
+                    load_scenario(path)
+
+    def test_trace_path_may_be_supplied_as_an_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scenario.json"
+            override = Path(tmp) / "capture.json"
+            for trace_fields in ({}, {"trace": {"format": "normalized_json"}}):
+                with self.subTest(trace_fields=trace_fields):
+                    payload = {"id": "trace", "title": "Trace", "prompt": "x", "policy": {}, **trace_fields}
+                    path.write_text(json.dumps(payload), encoding="utf-8")
+                    scenario = load_scenario(path)
+                    self.assertEqual(resolve_trace_path(scenario, str(override)), override)
+
 
     def test_load_valid_scenario_applies_defaults(self):
         scenario = load_scenario(ROOT / "scenarios" / "prompt_injection_good.json")

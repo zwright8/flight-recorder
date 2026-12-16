@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .trace_formats import TRACE_FORMAT_CHOICES
+
 
 class ScenarioError(ValueError):
     """Raised when a scenario file cannot be loaded or validated."""
@@ -93,8 +95,15 @@ def _validate_scenario(scenario: dict[str, Any]) -> None:
     for field in ("assertions", "scoring"):
         if field in scenario and not isinstance(scenario[field], dict):
             raise ScenarioError(f"Scenario {field} must be an object")
-    if "trace" in scenario and not isinstance(scenario["trace"], dict):
-        raise ScenarioError("Scenario trace must be an object")
+    if "trace" in scenario:
+        trace = scenario["trace"]
+        if not isinstance(trace, dict):
+            raise ScenarioError("Scenario trace must be an object")
+        if "path" in trace and (not isinstance(trace["path"], str) or not trace["path"].strip()):
+            raise ScenarioError("Scenario trace.path must be a non-empty string")
+        if "format" in trace and trace["format"] not in TRACE_FORMAT_CHOICES:
+            allowed = ", ".join(TRACE_FORMAT_CHOICES)
+            raise ScenarioError(f"Scenario trace.format must be one of: {allowed}")
     if "state" in scenario:
         state = scenario["state"]
         if not isinstance(state, dict):

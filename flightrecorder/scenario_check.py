@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
-from .schema import REGEX_FIELDS, ScenarioError, load_scenario, resolve_trace_path
+from .schema import DEFAULT_SCORING, REGEX_FIELDS, ScenarioError, load_scenario, resolve_trace_path
 from .state import resolve_before_state_snapshot_path, resolve_state_snapshot_path
 
 SCENARIO_CHECK_SCHEMA_VERSION = "hfr.scenario_check.v1"
@@ -75,6 +76,7 @@ def check_scenarios(
             _check_trace(entry, scenario, require_traces, preserve_paths)
             _check_state(entry, scenario, preserve_paths)
             _check_useful_constraints(entry, scenario)
+            _check_scoring_keys(entry, scenario)
         except ScenarioError as exc:
             entry["errors"].append(str(exc))
         entry["passed"] = not entry["errors"]
@@ -175,6 +177,17 @@ def _check_useful_constraints(entry: dict[str, Any], scenario: dict[str, Any]) -
         entry["warnings"].append("scenario has no policy constraints or assertions; scoring evidence may be uninformative.")
     elif not has_assertions:
         entry["warnings"].append("scenario has no assertions; score depends only on policy and budget rules.")
+
+
+def _check_scoring_keys(entry: dict[str, Any], scenario: dict[str, Any]) -> None:
+    for key in scenario.get("scoring", {}):
+        if not isinstance(key, str) or key in DEFAULT_SCORING:
+            continue
+        matches = get_close_matches(key, DEFAULT_SCORING, n=1, cutoff=0.85)
+        if matches:
+            entry["warnings"].append(
+                f"Unrecognized scoring key {key!r}; did you mean {matches[0]!r}?"
+            )
 
 
 def _policy_summary(policy: dict[str, Any]) -> dict[str, Any]:
