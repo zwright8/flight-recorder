@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -29,7 +28,10 @@ class DemoDirectoryTests(unittest.TestCase):
             stub.write_text(
                 "#!/usr/bin/env bash\n"
                 "set -eu\n"
-                'if [[ "$1" == "-c" ]]; then exec "$REAL_PYTHON" "$@"; fi\n'
+                'if [[ "$3" == "trainer-preflight" ]]; then\n'
+                '  while [[ "$1" != "--trainer-command" ]]; do shift; done\n'
+                '  [[ "$2" == "python train.py --dataset training_export" ]]\n'
+                "fi\n"
                 'if [[ "$3" == "index" ]]; then\n'
                 '  while [[ "$1" != "--out" ]]; do shift; done\n'
                 '  printf "new index" > "$2"\n'
@@ -37,7 +39,7 @@ class DemoDirectoryTests(unittest.TestCase):
                 encoding="utf-8",
             )
             stub.chmod(0o755)
-            env = dict(os.environ, PYTHON=str(stub), REAL_PYTHON=sys.executable)
+            env = dict(os.environ, PYTHON=str(stub))
 
             def invoke(*args):
                 return subprocess.run(

@@ -1333,7 +1333,7 @@ test -f "$DEMO_RUNS/gate_validation.json"
   --require-gate reviewed_gate \
   --require-gate improvement_ledger_gate \
   --require-gate promotion_ledger_gate \
-  --trainer-command "python train.py --dry-run --dataset $DEMO_RUNS/training_export" \
+  --trainer-command "python train.py --dry-run --dataset training_export" \
   --metadata candidate=offline-demo \
   --out "$DEMO_RUNS/trainer_preflight.json" >/dev/null
 test -f "$DEMO_RUNS/trainer_preflight.json"

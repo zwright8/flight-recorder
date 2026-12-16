@@ -48,7 +48,6 @@ case "${1-}" in
     OUT_DIR="$(mktemp -d runs/demo.XXXXXX)"
     ;;
 esac
-DATASET_ARG="$("$PYTHON" -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$OUT_DIR/training_export")"
 
 "$PYTHON" -m flightrecorder run-suite \
   --scenarios scenarios \
@@ -123,11 +122,12 @@ DATASET_ARG="$("$PYTHON" -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))'
   --training-export "$OUT_DIR/training_export" \
   --policy examples/training_gate_policy.demo.json \
   --out "$OUT_DIR/training_gate.json"
+# The archive rewrites trainer inputs using their path relative to the preflight.
 "$PYTHON" -m flightrecorder trainer-preflight \
   --gate "$OUT_DIR/training_gate.json" \
   --training-export "$OUT_DIR/training_export" \
   --require-gate training_gate \
-  --trainer-command "python train.py --dataset $DATASET_ARG" \
+  --trainer-command "python train.py --dataset training_export" \
   --out "$OUT_DIR/trainer_preflight.json"
 "$PYTHON" -m flightrecorder trainer-launch-check \
   --preflight "$OUT_DIR/trainer_preflight.json" \
