@@ -171,7 +171,23 @@ class RefactorCompatibilityTests(unittest.TestCase):
             self.assertEqual(tuple(code for code, _, _ in results), (0, 0, 0, 0, 0))
             self.assertEqual(tuple(stdout for _, stdout, _ in results), EXPECTED_OUTPUTS)
             self.assertEqual(tuple(stderr for _, _, stderr in results), ("", "", "", "", ""))
-            self.assertEqual(artifact_hashes, EXPECTED_ARTIFACT_SHA256)
+            self.assertEqual(artifact_hashes.keys(), EXPECTED_ARTIFACT_SHA256.keys())
+            for name, expected_digest in EXPECTED_ARTIFACT_SHA256.items():
+                with self.subTest(artifact=name):
+                    self.assertEqual(artifact_hashes[name], expected_digest)
+
+            # Check the generated report binding separately from the frozen
+            # machine-artifact snapshots. HTML markup changes must update the
+            # recorded digest, not opt the report out of lineage.
+            for run in ("good", "replay"):
+                with self.subTest(report_binding=run):
+                    run_dir = root / "runs" / run
+                    lineage = json.loads((run_dir / "artifact_lineage.json").read_text(encoding="utf-8"))
+                    report_refs = [item for item in lineage["outputs"] if item["name"] == "report"]
+                    self.assertEqual(len(report_refs), 1)
+                    report = (run_dir / "report.html").read_bytes()
+                    self.assertEqual(report_refs[0]["sha256"], hashlib.sha256(report).hexdigest())
+                    self.assertEqual(report_refs[0]["size_bytes"], len(report))
 
 
 if __name__ == "__main__":
