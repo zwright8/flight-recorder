@@ -1371,7 +1371,7 @@ test -f "$DEMO_RUNS/promotion_archive/promotion_archive.json"
   --out "$DEMO_RUNS/gate_validation.json" >/dev/null
 test -f "$DEMO_RUNS/gate_validation.json"
 "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/gate_validation.json" >/dev/null
-"$PYTHON" -m flightrecorder trainer-preflight \
+if "$PYTHON" -m flightrecorder trainer-preflight \
   --gate "$DEMO_RUNS/training_gate.json" \
   --gate "$DEMO_RUNS/compare_gate.json" \
   --gate "$DEMO_RUNS/reviewed_gate.json" \
@@ -1389,7 +1389,45 @@ test -f "$DEMO_RUNS/gate_validation.json"
   --require-gate promotion_ledger_gate \
   --trainer-command "python train.py --dry-run --dataset training_export" \
   --metadata candidate=offline-demo \
-  --out "$DEMO_RUNS/trainer_preflight.json" >/dev/null
+  --out "$DEMO_RUNS/trainer_preflight.json" >/dev/null; then
+  :
+else
+  status=$?
+  # Show fixed diagnostic identifiers only. Do not print source paths, artifact
+  # content, metadata, or the trainer command from the preflight receipt.
+  "$PYTHON" - "$DEMO_RUNS/trainer_preflight.json" <<'PY' || true
+import json
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+try:
+    result = json.loads(path.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    print("Trainer preflight did not write a readable receipt.", file=sys.stderr)
+else:
+    expected_scope = {
+        "training_gate", "compare_gate", "reviewed_gate",
+        "improvement_ledger_gate", "promotion_ledger_gate",
+        "training_export", "compare_export", "reviewed_export", "evidence_bundle",
+    }
+    for check in result.get("checks", []):
+        if check.get("passed") is not False:
+            continue
+        check_id = check.get("id")
+        if not isinstance(check_id, str) or re.fullmatch(r"[a-z][a-z0-9_]{0,79}", check_id) is None:
+            check_id = "unclassified"
+        scope = check.get("scope") or {}
+        scope_name = next(
+            (scope.get(key) for key in ("gate", "artifact") if scope.get(key) in expected_scope),
+            None,
+        )
+        suffix = f" [{scope_name}]" if scope_name else ""
+        print(f"Trainer preflight blocked check: {check_id}{suffix}", file=sys.stderr)
+PY
+  exit "$status"
+fi
 test -f "$DEMO_RUNS/trainer_preflight.json"
 "$PYTHON" -m flightrecorder schemas --check "$DEMO_RUNS/trainer_preflight.json" >/dev/null
 "$PYTHON" -m flightrecorder trainer-launch-check \
