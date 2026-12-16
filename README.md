@@ -1405,7 +1405,20 @@ Trainer handoff stages with failed checks are blockers, not readiness evidence.
 
 ## Development
 
-Run the full test suite:
+### Reproduce a CI failure locally
+
+From the repository root, choose the command for the failed job in the [CI workflow](.github/workflows/ci.yml):
+
+| CI job | Runtime | Local command |
+| --- | --- | --- |
+| `test (3.11)`, `test (3.12)`, or `test (3.13)` | The matching Python version | `PYTHON=python3.11 ./release_check.sh` (substitute the failing version) |
+| `openclaw-plugin` | Node.js 22 | `npm --prefix plugins/openclaw/flight_recorder test` |
+
+The Python release check also validates generated artifacts and handoffs; a
+passing unit suite alone does not reproduce the whole job. The Node tests exercise
+the observer separately and do not require a running OpenClaw Gateway.
+
+Run the Python unit suite only:
 
 ```bash
 python3.11 -m unittest discover
