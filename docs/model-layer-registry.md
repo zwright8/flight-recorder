@@ -117,6 +117,47 @@ flightrecorder validate \
   --strict
 ```
 
+
+## Review a Promotion Decision Without Moving Aliases
+
+| Command | What it does | Changes registry aliases? |
+| --- | --- | --- |
+| `flightrecorder promotion-decision` | Evaluates the supplied evidence and writes a decision receipt with `--out`. | No. A recommendation to apply is not a registry change. |
+| `flightrecorder promotion-alias-apply` | Applies a separately validated decision to the specified registry and writes an apply receipt. | Yes, on a successful apply. |
+| `flightrecorder model-registry alias` | Directly requests a registry alias change. | Yes, on a successful update. |
+
+Try the decision step only from a shell at the repository root. This example
+intentionally supplies no promotion evidence, so it should write a blocked
+receipt and return status 1. The comparison checks that the registry file is
+unchanged byte for byte.
+
+```bash
+(
+set -eu
+registry=experiments/registry/model_registry.json
+scratch=$(mktemp -d)
+cp "$registry" "$scratch/registry-before.json"
+
+if flightrecorder promotion-decision \
+  --candidate-id local_mock_tiny_chat \
+  --champion-id demo-incumbent \
+  --rollback-id demo-incumbent \
+  --out "$scratch/promotion-decision.json"; then
+  status=0
+else
+  status=$?
+fi
+
+test "$status" -eq 1
+
+test -s "$scratch/promotion-decision.json"
+cmp "$scratch/registry-before.json" "$registry"
+)
+```
+
+Inspect the receipt for the missing evidence. Stop here: neither alias
+mutation command is needed to review a decision.
+
 ## Metadata-Only Real Candidate
 
 `experiments/registry/model_candidates/qwen3_4b_instruct_2507.json` records a

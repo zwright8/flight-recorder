@@ -1334,9 +1334,12 @@ class PromotionDecisionTests(unittest.TestCase):
             registry_path = write_model_registry(root)
             decision_path = root / "promotion_decision.json"
             receipt_path = root / "promotion_alias_apply.json"
+            registry_before = registry_path.read_bytes()
             self.assertEqual(
                 run_cli(promotion_decision_args(artifacts, decision_path)), 0
             )
+            self.assertEqual(registry_path.read_bytes(), registry_before)
+            self.assertTrue(json.loads(decision_path.read_text(encoding="utf-8"))["passed"])
 
             code = run_cli(
                 promotion_alias_apply_args(registry_path, decision_path, receipt_path)
