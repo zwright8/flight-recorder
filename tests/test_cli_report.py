@@ -1699,6 +1699,19 @@ class CliReportTests(unittest.TestCase):
             self.assertEqual(task_completion["status"], "complete")
             self.assertEqual(task_completion["passed_check_count"], 5)
 
+    def test_index_command_explains_empty_runs_without_broken_report_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp) / "runs"
+            runs.mkdir()
+            index_path = Path(tmp) / "index.html"
+
+            self.assertEqual(run_cli(["index", "--runs", str(runs), "--out", str(index_path)]), 0)
+
+            index = index_path.read_text(encoding="utf-8")
+            self.assertIn("No run reports are available.", index)
+            self.assertNotIn("/report.html", index)
+            self.assertNotIn("<table>", index)
+
     def test_index_command_generates_report_index(self):
         with tempfile.TemporaryDirectory() as tmp:
             runs = Path(tmp) / "runs"
@@ -1736,6 +1749,9 @@ class CliReportTests(unittest.TestCase):
             index = index_path.read_text(encoding="utf-8")
             self.assertIn("Flight Recorder Demo Runs", index)
             self.assertIn("Prompt Injection", index)
+            self.assertIn('href="prompt/report.html"', index)
+            self.assertIn('<td class="pass">PASS</td>', index)
+            self.assertNotIn("No run reports are available.", index)
             self.assertIn("Evidence Artifacts", index)
             self.assertIn("Improvement Ledger Gate", index)
             self.assertIn("improvement_ledger_gate.json", index)
