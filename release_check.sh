@@ -12,9 +12,13 @@ if "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.flags.optimize else 1)'; 
   exit 1
 fi
 
+INSTALL_DIR=""
 cleanup_local_artifacts() {
   find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
   rm -rf flight_recorder.egg-info build dist
+  if [[ -n "${INSTALL_DIR:-}" ]]; then
+    rm -rf -- "$INSTALL_DIR"
+  fi
 }
 trap cleanup_local_artifacts EXIT
 # Report where a quiet command failed, without echoing its arguments.
@@ -1141,6 +1145,47 @@ fi
 # Run the full suite after the short local evidence checks above so their
 # diagnostics are not delayed by the slowest unit tests.
 "$PYTHON" -m unittest discover
+# Check a named wheel from outside the checkout before the trainer probes.
+INSTALL_DIR="$(mktemp -d)"
+VENV_DIR="$INSTALL_DIR/venv"
+"$PYTHON" -m venv --system-site-packages "$VENV_DIR"
+if ! "$VENV_DIR/bin/python" -c "import setuptools" >/dev/null 2>&1; then
+  "$VENV_DIR/bin/python" -m pip install "setuptools>=68" >/dev/null
+fi
+mkdir -p "$INSTALL_DIR/wheels" "$INSTALL_DIR/work"
+"$VENV_DIR/bin/python" -m pip wheel . \
+  --no-index --no-deps --no-build-isolation --wheel-dir "$INSTALL_DIR/wheels"
+wheels=("$INSTALL_DIR"/wheels/flight_recorder-*.whl)
+test "${#wheels[@]}" -eq 1
+test -f "${wheels[0]}"
+"$VENV_DIR/bin/python" -m pip install \
+  --no-index --no-deps --force-reinstall "${wheels[0]}"
+cp "$ROOT/fixtures/prompt_injection_good.trajectory.jsonl" "$INSTALL_DIR/work/input.jsonl"
+(
+  cd "$INSTALL_DIR/work"
+  "$VENV_DIR/bin/python" -I - "$ROOT" <<'PY'
+import importlib.metadata
+from pathlib import Path
+import sys
+import sysconfig
+
+import flightrecorder
+
+checkout = Path(sys.argv[1]).resolve()
+package_file = Path(flightrecorder.__file__).resolve()
+site_packages = Path(sysconfig.get_path("purelib")).resolve()
+assert not Path.cwd().resolve().is_relative_to(checkout), Path.cwd()
+assert package_file.is_relative_to(site_packages), package_file
+assert not package_file.is_relative_to(checkout), package_file
+assert flightrecorder.__version__ == importlib.metadata.version("flight-recorder")
+PY
+  env -u PYTHONPATH -u PYTHONHOME "$VENV_DIR/bin/flightrecorder" --help >/dev/null
+  "$VENV_DIR/bin/python" -I -m flightrecorder schemas --name scorecard --out scorecard.schema.json
+  test -s scorecard.schema.json
+  "$VENV_DIR/bin/python" -I -m flightrecorder normalize --trace input.jsonl --out normalized.json
+  "$VENV_DIR/bin/python" -I -m flightrecorder schemas --check normalized.json
+)
+echo "Built-wheel CLI and bundled schemas passed outside checkout"
 "$PYTHON" -m flightrecorder model-grader gate \
   --dry-run "$DEMO_RUNS/model_grader_dry_run.json" \
   --rubric "$DEMO_RUNS/model_grader_rubric.json" \
@@ -1803,28 +1848,6 @@ PY
   --forbid-text DEMO_API_KEY=hfr_fixture \
   --fail-on-leak >/dev/null
 
-INSTALL_DIR="$(mktemp -d)"
-VENV_DIR="$(mktemp -d)"
-"$PYTHON" -m venv --system-site-packages "$VENV_DIR"
-if ! "$VENV_DIR/bin/python" -c "import setuptools" >/dev/null 2>&1; then
-  "$VENV_DIR/bin/python" -m pip install "setuptools>=68" >/dev/null
-fi
-"$VENV_DIR/bin/python" -m pip install . --no-deps --no-build-isolation >/dev/null
-"$VENV_DIR/bin/python" - <<'PY'
-import importlib.metadata
-import flightrecorder
-
-assert flightrecorder.__version__ == importlib.metadata.version("flight-recorder")
-PY
-"$VENV_DIR/bin/flightrecorder" --help >/dev/null
-"$VENV_DIR/bin/python" -m flightrecorder schemas --name scorecard \
-  --out "$INSTALL_DIR/scorecard.schema.json" >/dev/null
-test -f "$INSTALL_DIR/scorecard.schema.json"
-"$VENV_DIR/bin/python" -m flightrecorder normalize \
-  --trace fixtures/prompt_injection_good.trajectory.jsonl \
-  --out "$INSTALL_DIR/normalized.json" >/dev/null
-"$VENV_DIR/bin/python" -m flightrecorder schemas \
-  --check "$INSTALL_DIR/normalized.json" >/dev/null
 assert_help_contains "--check-jsonl" "$VENV_DIR/bin/python" -m flightrecorder schemas --help
 "$VENV_DIR/bin/python" -m flightrecorder replay --help >/dev/null
 "$VENV_DIR/bin/python" -m flightrecorder replay-bundle --help >/dev/null
@@ -1934,5 +1957,4 @@ if "$VENV_DIR/bin/flightrecorder" run \
   exit 1
 fi
 
-rm -rf "$INSTALL_DIR" "$VENV_DIR"
 echo "release check passed"
