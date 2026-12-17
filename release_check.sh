@@ -1186,6 +1186,49 @@ PY
   "$VENV_DIR/bin/python" -I -m flightrecorder schemas --check normalized.json
 )
 echo "Built-wheel CLI and bundled schemas passed outside checkout"
+
+# Rebuild independently from the release-style source archive, not the checkout.
+mkdir -p "$INSTALL_DIR/sdist" "$INSTALL_DIR/sdist-wheels" "$INSTALL_DIR/sdist-work"
+"$VENV_DIR/bin/python" -I - "$INSTALL_DIR/sdist" <<'PY'
+import sys
+from setuptools.build_meta import build_sdist
+
+print("Built source archive:", build_sdist(sys.argv[1]))
+PY
+sdists=("$INSTALL_DIR"/sdist/*.tar.gz)
+test "${#sdists[@]}" -eq 1
+test -f "${sdists[0]}"
+(
+  cd "$INSTALL_DIR/sdist-work"
+  "$VENV_DIR/bin/python" -I -m pip wheel "${sdists[0]}" \
+    --no-cache-dir --no-index --no-deps --no-build-isolation \
+    --wheel-dir "$INSTALL_DIR/sdist-wheels"
+)
+sdist_wheels=("$INSTALL_DIR"/sdist-wheels/flight_recorder-*.whl)
+test "${#sdist_wheels[@]}" -eq 1
+test -f "${sdist_wheels[0]}"
+SDIST_VENV="$INSTALL_DIR/sdist-venv"
+"$PYTHON" -m venv "$SDIST_VENV"
+(
+  cd "$INSTALL_DIR/sdist-work"
+  "$SDIST_VENV/bin/python" -I -m pip install \
+    --no-index --no-deps "${sdist_wheels[0]}"
+  "$SDIST_VENV/bin/python" -I - "$ROOT" <<'PY'
+from pathlib import Path
+import sys
+import sysconfig
+
+import flightrecorder
+
+checkout = Path(sys.argv[1]).resolve()
+installed = Path(flightrecorder.__file__).resolve()
+assert not Path.cwd().resolve().is_relative_to(checkout), Path.cwd()
+assert installed.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), installed
+assert not installed.is_relative_to(checkout), installed
+PY
+  env -u PYTHONPATH -u PYTHONHOME "$SDIST_VENV/bin/flightrecorder" --help >/dev/null
+)
+echo "Source archive rebuilt a wheel with working CLI help outside checkout"
 "$PYTHON" -m flightrecorder model-grader gate \
   --dry-run "$DEMO_RUNS/model_grader_dry_run.json" \
   --rubric "$DEMO_RUNS/model_grader_rubric.json" \
