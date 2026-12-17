@@ -478,10 +478,11 @@ def write_suite_trend_report(trend: dict[str, Any], out_path: str | Path) -> Non
     path = Path(out_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     point_rows = []
-    for point in trend.get("points", []):
+    for ordinal, point in enumerate(trend.get("points", []), start=1):
+        point_id = f"point-{ordinal}"
         point_rows.append(
-            "<tr>"
-            f"<td>{_esc(point.get('index'))}</td>"
+            f'<tr id="{point_id}">'
+            f'<th scope="row"><a href="#{point_id}">Point {ordinal}</a></th>'
             f"<td><code>{_esc(point.get('label'))}</code></td>"
             f"<td>{_esc(_trend_metric_label(point.get('pass_rate')))}</td>"
             f"<td>{_esc(_trend_metric_label(point.get('average_score')))}</td>"
@@ -511,7 +512,8 @@ def write_suite_trend_report(trend: dict[str, Any], out_path: str | Path) -> Non
   <h1>Flight Recorder Suite Trend</h1>
   <p>{_esc(trend.get('summary'))}</p>
   <table>
-    <thead><tr><th>#</th><th>Label</th><th>Pass Rate</th><th>Avg Score</th><th>Failed Rules</th><th>Critical Failures</th></tr></thead>
+    <caption>Points follow the order of the supplied suite summaries, not label or timestamp. Point numbers are relative to this report.</caption>
+    <thead><tr><th scope="col">Point ID</th><th>Label</th><th>Pass Rate</th><th>Avg Score</th><th>Failed Rules</th><th>Critical Failures</th></tr></thead>
     <tbody>{''.join(point_rows)}</tbody>
   </table>
   {failed_rows}

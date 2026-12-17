@@ -2172,6 +2172,46 @@ class CliReportTests(unittest.TestCase):
             self.assertIn("Failed Rule Trends", report)
             self.assertNotIn(str(Path(tmp)), out.read_text(encoding="utf-8"))
 
+    def test_trend_suite_keeps_input_order_and_distinguishes_duplicate_labels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "trend.json"
+            report = root / "trend.html"
+            args = ["trend-suite", "--out", str(out), "--html-out", str(report)]
+            for filename, label, rate in (
+                ("z.json", "zeta", 0.25),
+                ("a.json", "alpha", 0.50),
+                ("m.json", "zeta", 0.75),
+            ):
+                path = root / filename
+                path.write_text(
+                    json.dumps({"metadata": {"candidate": label}, "metrics": {"pass_rate": rate}}),
+                    encoding="utf-8",
+                )
+                args.extend(["--suite-summary", str(path)])
+
+            self.assertEqual(run_cli(args), 0)
+            result = check_schema_file(out, "suite_trend")
+            self.assertTrue(result["passed"], result["errors"])
+            points = json.loads(out.read_text(encoding="utf-8"))["points"]
+            self.assertEqual(
+                [(p["index"], p["label"], p["pass_rate"]) for p in points],
+                [(0, "zeta", 0.25), (1, "alpha", 0.50), (2, "zeta", 0.75)],
+            )
+            self.assertEqual(points[2]["delta_from_previous"]["pass_rate_delta"], 0.25)
+            html = report.read_text(encoding="utf-8")
+            self.assertIn("Points follow the order of the supplied suite summaries", html)
+            positions = []
+            for ordinal, label in enumerate(("zeta", "alpha", "zeta"), start=1):
+                row = (
+                    f'<tr id="point-{ordinal}">'
+                    f'<th scope="row"><a href="#point-{ordinal}">Point {ordinal}</a></th>'
+                    f"<td><code>{label}</code></td>"
+                )
+                self.assertEqual(html.count(row), 1)
+                positions.append(html.index(row))
+            self.assertEqual(positions, sorted(positions))
+
     def test_trend_suite_preserves_unavailable_metrics_without_faking_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
