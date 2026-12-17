@@ -1513,6 +1513,40 @@ flightrecorder validate \
   --strict
 ```
 
+### Inspect a blocked training-admission receipt
+
+Start with the committed synthetic [blocked gate](examples/model_grader/blocked_gate.json),
+not a trainer command. From the repository root, inspect its failed check IDs
+and artifact paths with Python’s standard library:
+
+```bash
+python3.11 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path("examples/model_grader/blocked_gate.json")
+gate = json.loads(path.read_text(encoding="utf-8"))
+print(gate["readiness"], gate["admission"]["labels_admitted_count"])
+for check in gate["checks"]:
+    if not check["passed"]:
+        print(check["id"])
+for role in ("dry_run_receipt", "rubric_spec", "review_calibration"):
+    item = gate["source_artifacts"][role]
+    print(role, item["path"], item["exists"])
+PY
+```
+
+The fixture reports `blocked 0`. Start with `review_calibration_present`:
+`source_artifacts.review_calibration` has a null path and `exists: false`.
+The dry-run and rubric references are `dry_run.json` and `rubric.json` next to
+the gate receipt. A missing calibration is different from one that exists but
+fails or refers to a different review queue; inspect the presence, pass, and
+fingerprint checks separately. Do not treat the agreement placeholder from a
+missing artifact as a measured zero.
+
+A receipt can pass artifact validation and still record a blocked admission.
+The example admits zero labels and does not launch a trainer or call a provider.
+
 `demo.sh` already runs the training export for the included scenarios, and
 `release_check.sh` also exercises review export, reviewed-label ingestion, and
 review calibration.
