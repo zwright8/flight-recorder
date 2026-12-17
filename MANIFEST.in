@@ -9,6 +9,7 @@ include docs/runtime-adapter-routing.md
 include scenario.schema.json
 include demo.sh
 include release_check.sh
+include scripts/select_python.sh
 include scripts/live_hermes_smoke.py
 include scripts/live_openclaw_smoke.py
 include scripts/live_coven_smoke.py

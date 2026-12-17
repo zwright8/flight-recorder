@@ -4,16 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-if [[ -z "${PYTHON:-}" ]]; then
-  if command -v python >/dev/null 2>&1; then
-    PYTHON=python
-  elif command -v python3.11 >/dev/null 2>&1; then
-    PYTHON=python3.11
-  else
-    PYTHON=python3
-  fi
-fi
-export PYTHON
+source "$ROOT/scripts/select_python.sh"
+select_flightrecorder_python
 
 if "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.flags.optimize else 1)'; then
   echo "release check requires Python assertions; unset PYTHONOPTIMIZE and do not use -O" >&2

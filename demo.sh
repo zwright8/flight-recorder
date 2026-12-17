@@ -4,17 +4,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-if [[ -z "${PYTHON:-}" ]]; then
-  if command -v python >/dev/null 2>&1; then
-    PYTHON=python
-  elif command -v python3.11 >/dev/null 2>&1; then
-    PYTHON=python3.11
-  else
-    PYTHON=python3
-  fi
-fi
-export PYTHON
-
 usage() {
   printf '%s\n' 'Usage: ./demo.sh [--smoke] [--out NEW_DIRECTORY]' \
     'The default is a new runs/demo.* directory. Existing output is never replaced.' \
@@ -41,6 +30,8 @@ case "${1-}" in
     if [[ "$OUT_DIR" != /* && "$OUT_DIR" != ./* ]]; then
       OUT_DIR="./$OUT_DIR"
     fi
+    source "$ROOT/scripts/select_python.sh"
+    select_flightrecorder_python
     if ! mkdir -- "$OUT_DIR"; then
       printf 'Demo output must be a new directory with an existing parent: %s\n' "$OUT_DIR" >&2
       exit 2
@@ -51,6 +42,8 @@ case "${1-}" in
       usage >&2
       exit 2
     fi
+    source "$ROOT/scripts/select_python.sh"
+    select_flightrecorder_python
     mkdir -p runs
     OUT_DIR="$(mktemp -d runs/demo.XXXXXX)"
     ;;
