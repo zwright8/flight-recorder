@@ -2172,6 +2172,39 @@ class CliReportTests(unittest.TestCase):
             self.assertIn("Failed Rule Trends", report)
             self.assertNotIn(str(Path(tmp)), out.read_text(encoding="utf-8"))
 
+    def test_trend_suite_preserves_unavailable_metrics_without_faking_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = []
+            for label, metrics in (
+                ("measured-zero", {"pass_rate": 0.0, "average_score": 0.0}),
+                ("rate-missing", {"average_score": 15.0}),
+                ("score-missing", {"pass_rate": 0.5}),
+            ):
+                path = root / f"{label}.json"
+                path.write_text(json.dumps({"metadata": {"candidate": label}, "metrics": metrics}), encoding="utf-8")
+                paths.append(path)
+            out = root / "trend.json"
+            report = root / "trend.html"
+            args = ["trend-suite", "--out", str(out), "--html-out", str(report)]
+            for path in paths:
+                args.extend(["--suite-summary", str(path)])
+
+            self.assertEqual(run_cli(args), 0)
+            validated = check_schema_file(out, "suite_trend")
+            self.assertTrue(validated["passed"], validated["errors"])
+            zero, missing_rate, missing_score = json.loads(out.read_text(encoding="utf-8"))["points"]
+            self.assertEqual(zero["pass_rate"], 0.0)
+            self.assertIsNone(missing_rate["pass_rate"])
+            self.assertIsNone(missing_rate["delta_from_previous"]["pass_rate_delta"])
+            self.assertEqual(missing_rate["delta_from_previous"]["average_score_delta"], 15.0)
+            self.assertIsNone(missing_score["average_score"])
+            self.assertIsNone(missing_score["delta_from_previous"]["pass_rate_delta"])
+            self.assertIsNone(missing_score["delta_from_previous"]["average_score_delta"])
+            html = report.read_text(encoding="utf-8")
+            self.assertIn("<code>measured-zero</code></td><td>0.0</td>", html)
+            self.assertIn("<code>rate-missing</code></td><td>Unavailable</td>", html)
+
     def test_audit_command_summarizes_runs_and_can_fail_on_leak(self):
         with tempfile.TemporaryDirectory() as tmp:
             runs = Path(tmp) / "runs"

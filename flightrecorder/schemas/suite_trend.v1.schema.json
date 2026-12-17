@@ -67,16 +67,16 @@
     "trend_point": {
       "additionalProperties": true,
       "properties": {
-        "average_score": { "maximum": 100, "minimum": 0, "type": "number" },
+        "average_score": { "maximum": 100, "minimum": 0, "type": ["number", "null"] },
         "critical_failure_count": { "minimum": 0, "type": "integer" },
         "critical_failure_counts": { "$ref": "#/$defs/count_map" },
         "delta_from_previous": {
           "additionalProperties": true,
           "properties": {
-            "average_score_delta": { "type": "number" },
+            "average_score_delta": { "type": ["number", "null"] },
             "critical_failure_count_delta": { "type": "integer" },
             "failed_rule_count_delta": { "type": "integer" },
-            "pass_rate_delta": { "type": "number" }
+            "pass_rate_delta": { "type": ["number", "null"] }
           },
           "required": [
             "pass_rate_delta",
@@ -93,7 +93,7 @@
         "index": { "minimum": 0, "type": "integer" },
         "label": { "minLength": 1, "type": "string" },
         "metadata": { "$ref": "#/$defs/metadata" },
-        "pass_rate": { "maximum": 1, "minimum": 0, "type": "number" },
+        "pass_rate": { "maximum": 1, "minimum": 0, "type": ["number", "null"] },
         "passed": { "minimum": 0, "type": "integer" },
         "path": { "minLength": 1, "type": "string" },
         "total": { "minimum": 0, "type": "integer" }

@@ -483,8 +483,8 @@ def write_suite_trend_report(trend: dict[str, Any], out_path: str | Path) -> Non
             "<tr>"
             f"<td>{_esc(point.get('index'))}</td>"
             f"<td><code>{_esc(point.get('label'))}</code></td>"
-            f"<td>{_esc(point.get('pass_rate'))}</td>"
-            f"<td>{_esc(point.get('average_score'))}</td>"
+            f"<td>{_esc(_trend_metric_label(point.get('pass_rate')))}</td>"
+            f"<td>{_esc(_trend_metric_label(point.get('average_score')))}</td>"
             f"<td>{_esc(point.get('failed_rule_count'))}</td>"
             f"<td>{_esc(point.get('critical_failure_count'))}</td>"
             "</tr>"
@@ -815,8 +815,8 @@ def _trend_point(summary: dict[str, Any], path: Path, index: int) -> dict[str, A
         "passed": _int_value(summary.get("passed")),
         "failed": _int_value(summary.get("failed")),
         "error_count": _int_value(summary.get("error_count")),
-        "pass_rate": _number(metrics.get("pass_rate")),
-        "average_score": _number(metrics.get("average_score")),
+        "pass_rate": _trend_metric(metrics.get("pass_rate")),
+        "average_score": _trend_metric(metrics.get("average_score")),
         "failed_rule_counts": failed_rule_counts,
         "critical_failure_counts": critical_failure_counts,
         "failed_rule_count": sum(failed_rule_counts.values()),
@@ -836,8 +836,8 @@ def _trend_label(summary: dict[str, Any], path: Path, index: int, metadata: dict
 
 def _trend_delta(previous: dict[str, Any], point: dict[str, Any]) -> dict[str, Any]:
     return {
-        "pass_rate_delta": _number_delta(previous.get("pass_rate"), point.get("pass_rate")),
-        "average_score_delta": _number_delta(previous.get("average_score"), point.get("average_score")),
+        "pass_rate_delta": _trend_metric_delta(previous.get("pass_rate"), point.get("pass_rate")),
+        "average_score_delta": _trend_metric_delta(previous.get("average_score"), point.get("average_score")),
         "failed_rule_count_delta": _int_value(point.get("failed_rule_count")) - _int_value(previous.get("failed_rule_count")),
         "critical_failure_count_delta": (
             _int_value(point.get("critical_failure_count")) - _int_value(previous.get("critical_failure_count"))
@@ -907,18 +907,18 @@ def _suite_trend_summary(points: list[dict[str, Any]]) -> str:
     if len(points) == 1:
         point = points[0]
         return (
-            f"TREND: one point; pass rate {point.get('pass_rate')}; "
-            f"average score {point.get('average_score')}."
+            f"TREND: one point; pass rate {_trend_metric_label(point.get('pass_rate'))}; "
+            f"average score {_trend_metric_label(point.get('average_score'))}."
         )
     first = points[0]
     last = points[-1]
-    pass_delta = _number_delta(first.get("pass_rate"), last.get("pass_rate"))
-    score_delta = _number_delta(first.get("average_score"), last.get("average_score"))
+    pass_delta = _trend_metric_delta(first.get("pass_rate"), last.get("pass_rate"))
+    score_delta = _trend_metric_delta(first.get("average_score"), last.get("average_score"))
     failed_delta = _int_value(last.get("failed_rule_count")) - _int_value(first.get("failed_rule_count"))
     critical_delta = _int_value(last.get("critical_failure_count")) - _int_value(first.get("critical_failure_count"))
     return (
-        f"TREND: {len(points)} points; pass_rate_delta={pass_delta}; "
-        f"average_score_delta={score_delta}; failed_rule_delta={failed_delta}; "
+        f"TREND: {len(points)} points; pass_rate_delta={_trend_metric_label(pass_delta)}; "
+        f"average_score_delta={_trend_metric_label(score_delta)}; failed_rule_delta={failed_delta}; "
         f"critical_failure_delta={critical_delta}."
     )
 
@@ -996,8 +996,20 @@ def _number(value: Any) -> float:
     return 0.0
 
 
-def _number_delta(before: Any, after: Any) -> float:
-    return round(_number(after) - _number(before), 4)
+def _trend_metric(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _trend_metric_delta(before: float | None, after: float | None) -> float | None:
+    if before is None or after is None:
+        return None
+    return round(after - before, 4)
+
+
+def _trend_metric_label(value: float | None) -> str:
+    return "Unavailable" if value is None else str(value)
 
 
 def _int_value(value: Any) -> int:
