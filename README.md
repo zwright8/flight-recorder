@@ -246,6 +246,20 @@ flightrecorder schemas --write-dir artifact_schemas
 flightrecorder schemas --check runs/evidence_bundle.json
 ```
 
+### Exit codes for automation
+
+| Exit code | When to expect it |
+| --- | --- |
+| `0` | The command completed without a requested failure condition. For `run` and `replay` without `--fail-on-score`, a scorecard can still say `passed: false`. |
+| `1` | The command evaluated its inputs and reported a requested failure. Examples: a failed score with `--fail-on-score`, or a failed `validate` result. With `validate --strict`, warnings also count as a failed result. Read the scorecard or validation JSON for details. |
+| `2` | The CLI could not proceed with the supplied arguments or inputs, such as a required argument missing or a scenario file that cannot be read. This is not an evaluated scenario verdict. |
+| `130` | The command was interrupted. |
+
+For CI that requires a passing scenario, set `--fail-on-score` explicitly.
+For artifact checks, use `validate --out validation.json` to retain the separate
+validation result. Do not use a successful report write as proof of a passing
+score.
+
 ## Training Workflow At A Glance
 
 Flight Recorder separates evidence generation, weight updates, evaluation, and

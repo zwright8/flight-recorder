@@ -2,6 +2,8 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -1003,6 +1005,47 @@ class CliReportTests(unittest.TestCase):
 
             self.assertEqual((out / "regression_scenario.json").read_text(encoding="utf-8"), "alien\n")
             self.assertTrue((displaced / "artifact_lineage.json").is_file())
+
+    def test_module_cli_exit_codes_separate_scoring_validation_and_usage(self):
+        def invoke(*args):
+            return subprocess.run(
+                [sys.executable, "-m", "flightrecorder", *map(str, args)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = ROOT / "examples" / "openclaw" / "support_ticket_completion_openclaw.json"
+            trace = ROOT / "fixtures" / "openclaw_support_ticket_good.openclaw.jsonl"
+            scenario = json.loads(source.read_text(encoding="utf-8"))
+            scenario["assertions"]["final_contains"] = ["expected_demo_text_not_in_fixture"]
+            scenario["scoring"]["pass_threshold"] = 100
+            draft = root / "intentional_failure.json"
+            draft.write_text(json.dumps(scenario), encoding="utf-8")
+
+            no_gate = root / "without_gate"
+            result = invoke("run", "--scenario", draft, "--trace", trace, "--out", no_gate)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            scorecard = json.loads((no_gate / "scorecard.json").read_text(encoding="utf-8"))
+            self.assertFalse(scorecard["passed"])
+
+            with_gate = root / "with_gate"
+            result = invoke("run", "--scenario", draft, "--trace", trace, "--out", with_gate, "--fail-on-score")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertTrue((with_gate / "scorecard.json").is_file())
+
+            (with_gate / "scorecard.json").unlink()
+            validation = root / "validation.json"
+            result = invoke("validate", "--run", with_gate, "--strict", "--out", validation)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertFalse(json.loads(validation.read_text(encoding="utf-8"))["passed"])
+
+            self.assertEqual(invoke("run", "--scenario", draft).returncode, 2)
+            self.assertEqual(invoke("run", "--scenario", root / "missing.json", "--out", root / "unused").returncode, 2)
 
     def test_run_can_fail_nonzero_for_ci(self):
         with tempfile.TemporaryDirectory() as tmp:
