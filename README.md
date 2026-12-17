@@ -263,6 +263,20 @@ flowchart LR
     G --> H["Promotion, runtime routing, and publication"]
 ```
 
+**Workflow in text**
+
+1. Capture agent runs and tool traces, then score, validate, and review the
+   resulting evidence.
+2. Curate and register training, development, and sealed evaluation data.
+   Plan and preflight a pinned recipe. These steps do not update weights.
+3. Cross the training boundary only when an external trainer or an explicitly
+   enabled local trainer executes the recipe. Archive the adapter, metrics, and
+   fingerprints from that execution.
+4. Evaluate the base model and candidate adapter independently on the same
+   held-out cases. Keep these cases separate from training and recipe selection.
+5. Use the evaluation and other required evidence to make a separate promotion
+   decision before changing runtime routing or publishing a promoted release.
+
 | Boundary | Main entry points | Durable artifacts |
 | --- | --- | --- |
 | Capture and score | `run`, `run-suite`, harness adapters, `validate` | normalized traces, scorecards, task completion, run digests, state evidence, lineage |
