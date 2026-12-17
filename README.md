@@ -1293,6 +1293,19 @@ Supported trace families include:
 The normalized schema is intentionally small enough for scoring, validation,
 review, training export, and replay tools to share.
 
+
+### Compatibility at a glance
+
+| Source | Where normalization starts | Expected input | State evidence |
+| --- | --- | --- | --- |
+| Hermes | `flightrecorder run --scenario … --trace … --format trajectory_jsonl` for a saved trajectory, or use `--format observer_jsonl` for observer output. | Saved Hermes trajectory JSONL or Hermes observer-hook JSONL, respectively. | A tool call or response alone does not establish the change in the target system. Supply separately captured snapshots when the scenario requires them. |
+| OpenClaw | `flightrecorder run --scenario examples/openclaw/support_ticket_completion_openclaw.json --out runs/openclaw_example` uses the checked-in fixture. To use your own capture, pass `--trace … --format openclaw_jsonl`. | Flight Recorder OpenClaw plugin hook JSONL. | Gateway hooks record runtime activity. They do not substitute for a snapshot of the external system. |
+| Synthetic mock | `python3.11 scripts/hermes_harness.py run-scenario --runner mock --scenario … --out …` generates and normalizes its own trace. | A scenario JSON file and optional `--mock-response`; the harness writes `mock_observer.jsonl` and reads it as `observer_jsonl`. | Mock events are examples, not evidence of a real state change. |
+
+For a real run that needs state evidence, pass the after snapshot with
+`--state`. For a state-transition assertion, also pass the before snapshot
+with `--before-state`. Missing snapshots do not establish that nothing changed.
+
 ## Live Collection Adapters
 
 The guaranteed demo path is fixture-based, but optional live adapters can
