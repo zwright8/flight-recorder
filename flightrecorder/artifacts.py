@@ -31,12 +31,13 @@ def write_junit(scorecard: dict[str, Any], out_path: str | Path) -> None:
             "tests": str(len(rules) or 1),
             "failures": str(len(failures)),
             "errors": "0",
-            "skipped": "0",
+            "skipped": "0" if rules else "1",
             "time": "0",
         },
     )
     if not rules:
-        ET.SubElement(suite, "testcase", {"classname": "flightrecorder", "name": "scorecard"})
+        placeholder = ET.SubElement(suite, "testcase", {"classname": "flightrecorder", "name": "scorecard"})
+        ET.SubElement(placeholder, "skipped", {"message": "No rules were evaluated"})
     for rule in rules:
         case = ET.SubElement(
             suite,
