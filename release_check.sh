@@ -1179,7 +1179,45 @@ assert package_file.is_relative_to(site_packages), package_file
 assert not package_file.is_relative_to(checkout), package_file
 assert flightrecorder.__version__ == importlib.metadata.version("flight-recorder")
 PY
-  env -u PYTHONPATH -u PYTHONHOME "$VENV_DIR/bin/flightrecorder" --help >/dev/null
+  "$VENV_DIR/bin/python" -I - "$VENV_DIR/bin" <<'PY'
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+bin_dir = Path(sys.argv[1])
+env = os.environ.copy()
+env.pop("PYTHONHOME", None)
+env.pop("PYTHONPATH", None)
+
+def help_output(entry, *args):
+    result = subprocess.run(
+        [str(bin_dir / entry), *args, "--help"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, (entry, args, result.returncode, result.stderr)
+    return result.stdout
+
+def commands(help_text):
+    # Compare the argparse usage choices, not line wrapping or display names.
+    match = re.search(r"\{([a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*)\}", help_text)
+    assert match is not None, help_text
+    return tuple(part.strip() for part in match.group(1).split(","))
+
+core = commands(help_output("flightrecorder"))
+alias = commands(help_output("flight-recorder"))
+assert {"run", "score", "schemas", "validate"}.issubset(core), core
+assert core == alias, (core, alias)
+assert commands(help_output("hermes-harness")) == ("run",)
+harness_run = help_output("hermes-harness", "run")
+for option in ("--scenario", "--out", "--mock-response"):
+    assert option in harness_run, (option, harness_run)
+PY
+  echo "Installed console help contracts passed for all three scripts"
   "$VENV_DIR/bin/python" -I -m flightrecorder schemas --name scorecard --out scorecard.schema.json
   test -s scorecard.schema.json
   "$VENV_DIR/bin/python" -I -m flightrecorder normalize --trace input.jsonl --out normalized.json
