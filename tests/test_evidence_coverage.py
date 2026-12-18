@@ -6,6 +6,7 @@ from io import StringIO
 from pathlib import Path
 
 from flightrecorder.cli import main
+from flightrecorder.evidence import build_evidence_coverage
 from flightrecorder.schema_registry import check_schema_file
 
 
@@ -18,6 +19,30 @@ def run_cli(args):
 
 
 class EvidenceCoverageTests(unittest.TestCase):
+    def test_two_failed_rules_can_reference_one_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = root / "synthetic"
+            run.mkdir()
+            ref = {"target": "event", "event_index": 0, "passed": False}
+            scorecard = {
+                "scenario_id": "synthetic",
+                "passed": False,
+                "rules": [
+                    {"id": "a", "passed": False, "evidence_refs": [ref]},
+                    {"id": "b", "passed": False, "evidence_refs": [ref]},
+                ],
+            }
+            (run / "scorecard.json").write_text(json.dumps(scorecard), encoding="utf-8")
+            (run / "normalized_trace.json").write_text(
+                json.dumps({"events": [{"type": "note"}]}), encoding="utf-8"
+            )
+
+            coverage = build_evidence_coverage(root)
+            self.assertEqual(coverage["metrics"]["event_evidence_ref_count"], 2)
+            self.assertEqual(coverage["metrics"]["failed_rules_with_evidence"], 2)
+            self.assertEqual(coverage["runs"][0]["event_count"], 1)
+
     def test_evidence_coverage_reports_failed_rule_attribution(self):
         with tempfile.TemporaryDirectory() as tmp:
             runs = Path(tmp) / "runs"

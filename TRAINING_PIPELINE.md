@@ -139,10 +139,17 @@ trajectories across the whole improvement run. Validate `suite_trend.json`
 before using a trend as improvement-loop evidence.
 
 Use `flightrecorder evidence-coverage --runs ...` before training or review
-handoffs when you need to prove that failed-rule pressure is attributable. The
-coverage report measures how many failed and critical failed rules have
-structured evidence refs, plus whether those refs point to trace events, final
-answers, or episode-level facts.
+handoffs to check whether failed and critical failed rule rows have structured
+evidence references. The target totals count reference entries to events, final
+answers, and episode-level facts. They do not deduplicate referenced events.
+
+For example, suppose one synthetic run has one trace event at index 0. Two
+failed rules each cite that same event once. The report shows two failed rules
+with references and an `event_evidence_ref_count` of 2; that run's `event_count`
+is 1. The two references point to the same underlying observation, not two
+independent observations. Attribution is not a causal completion check or
+independent ground truth. Use a task-specific completion check and an
+independent result or receipt when the outcome needs verification.
 
 Use `flightrecorder trace-observability --runs ...` before training or review
 handoffs when you need to prove that traces are rich enough to learn from. The
