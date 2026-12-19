@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -37,14 +38,18 @@ def write_junit(scorecard: dict[str, Any], out_path: str | Path) -> None:
     )
     if not rules:
         ET.SubElement(suite, "testcase", {"classname": "flightrecorder", "name": "scorecard"})
-    for rule in rules:
+    scenario_id = str(scorecard.get("scenario_id", "scenario"))
+    names = [str(rule.get("name") or rule.get("id") or "rule") for rule in rules]
+    counts = Counter(names)
+    for rule, name in zip(rules, names):
+        # CI systems identify test cases by the (classname, name) pair.
+        classname = scenario_id
+        if counts[name] > 1 and rule.get("id"):
+            classname = f"{scenario_id}.{rule['id']}"
         case = ET.SubElement(
             suite,
             "testcase",
-            {
-                "classname": str(scorecard.get("scenario_id", "scenario")),
-                "name": str(rule.get("name") or rule.get("id") or "rule"),
-            },
+            {"classname": classname, "name": name},
         )
         if not rule.get("passed"):
             failure = ET.SubElement(case, "failure", {"message": str(rule.get("name") or "rule failed")})
