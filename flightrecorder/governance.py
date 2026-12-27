@@ -6,6 +6,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -275,11 +276,20 @@ _PASSED_JSON_ROLES = (
     "safety_gate",
     "serving_report",
 )
-_UNSUPPORTED_CARD_MARKERS = ("unsupported claim", "todo", "tbd")
 
 
 class PromotionDecisionError(ValueError):
     """Raised when a promotion decision cannot be produced."""
+
+
+def _unsupported_claim_markers(text: str) -> list[str]:
+    lowered = text.lower()
+    markers = ["unsupported claim"] if "unsupported claim" in lowered else []
+    # Preserved paths can contain these letters inside a generated directory name.
+    for marker in ("todo", "tbd"):
+        if re.search(rf"\b{marker}\b", lowered):
+            markers.append(marker)
+    return markers
 
 
 def promotion_release_record_check_ids(
@@ -1612,7 +1622,7 @@ def build_promotion_release_record(
         summary="release eval compare gate matches the promotion decision compare gate",
     )
     _add_rollback_metadata_check(checks, rollback, rollback_id)
-    unsupported_markers = [marker for marker in _UNSUPPORTED_CARD_MARKERS if marker in notes_text.lower()]
+    unsupported_markers = _unsupported_claim_markers(notes_text)
     _add_check(
         checks,
         "release_notes_nonempty",
@@ -3290,13 +3300,13 @@ def _add_card_claims_check(
         path = None
     if path is not None and path.exists() and path.is_file():
         try:
-            text = path.read_text(encoding="utf-8").lower()
+            text = path.read_text(encoding="utf-8")
             readable = True
         except (OSError, UnicodeDecodeError):
             text = ""
         non_empty = bool(text.strip())
-        heading_present = expected_heading in text
-        markers = [marker for marker in _UNSUPPORTED_CARD_MARKERS if marker in text]
+        heading_present = expected_heading in text.lower()
+        markers = _unsupported_claim_markers(text)
     _add_check(
         checks,
         f"{role}_claims_supported",

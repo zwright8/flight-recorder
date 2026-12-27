@@ -206,7 +206,7 @@ class PromotionDecisionTests(unittest.TestCase):
             cards_text += (
                 (cards_dir / "DATASET_CARD.md").read_text(encoding="utf-8").lower()
             )
-            self.assertNotIn("todo", cards_text)
+            self.assertNotRegex(cards_text, r"\b(?:todo|tbd)\b")
             self.assertNotIn("unsupported claim", cards_text)
             self.assertEqual(
                 run_cli(["validate", "--promotion-cards", str(cards_dir), "--strict"]),
@@ -218,6 +218,44 @@ class PromotionDecisionTests(unittest.TestCase):
                 ),
                 0,
             )
+
+    def test_promotion_cards_allow_marker_substrings_in_preserved_paths(self):
+        with tempfile.TemporaryDirectory(prefix="tmp1tbd2todo3") as tmp:
+            root = Path(tmp)
+            inputs = self._prepare_promotion_release_record_inputs(root)
+            cards_dir = inputs["cards_dir"]
+            for name in ("MODEL_CARD.md", "DATASET_CARD.md"):
+                self.assertIn(tmp, (cards_dir / name).read_text(encoding="utf-8"))
+            self.assertEqual(
+                run_cli(["validate", "--promotion-cards", str(cards_dir), "--strict"]),
+                0,
+            )
+
+    def test_promotion_decision_blocks_placeholder_words_in_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifacts = write_governance_artifacts(root)
+            artifacts["model_card"].write_text(
+                "# Model Card\n\nToDo: verify unsupported claims.\n", encoding="utf-8"
+            )
+            artifacts["dataset_card"].write_text(
+                "# Dataset Card\n\nSource (TBD).\n", encoding="utf-8"
+            )
+            decision_path = root / "promotion_decision.json"
+
+            self.assertEqual(
+                run_cli(promotion_decision_args(artifacts, decision_path)), 1
+            )
+            decision = _read_json_object(decision_path)
+            checks = {check["id"]: check for check in decision["checks"]}
+            for role, expected in (
+                ("model_card", ["unsupported claim", "todo"]),
+                ("dataset_card", ["tbd"]),
+            ):
+                check = checks[f"{role}_claims_supported"]
+                self.assertFalse(check["passed"])
+                self.assertEqual(check["actual"]["unsupported_markers"], expected)
+            self.assertFalse(decision["alias_update"]["authorized"])
 
     def test_promotion_cards_block_unknown_license(self):
         with tempfile.TemporaryDirectory() as tmp:

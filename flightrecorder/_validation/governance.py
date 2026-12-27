@@ -20,6 +20,7 @@ from ..improvement_plan import IMPROVEMENT_PLAN_SCHEMA_VERSION, PRIORITIES, work
 from ..lineage import LINEAGE_SCHEMA_VERSION, REPLAY_BUNDLE_SCHEMA_VERSION
 from ..model_registry import MODEL_ADAPTER_MANIFEST_SCHEMA_VERSION, MODEL_CANDIDATE_SCHEMA_VERSION, MODEL_COMPATIBILITY_REPORT_SCHEMA_VERSION, MODEL_REGISTRY_ENTRY_SCHEMA_VERSION, MODEL_REGISTRY_SCHEMA_VERSION, MODEL_SCOUT_MANIFEST_SCHEMA_VERSION, MODEL_SERVING_PROBE_RECEIPT_SCHEMA_VERSION, TRAINING_PLAN_SCHEMA_VERSION, is_training_license_approved, model_adapter_manifest_errors, model_candidate_errors, model_compatibility_report_errors, model_registry_entry_errors, model_registry_errors, model_scout_manifest_errors, model_serving_probe_receipt_errors, training_plan_errors
 from ..governance import PROMOTION_ALIAS_APPLY_SCHEMA_VERSION, PROMOTION_ALIAS_APPLY_CHECK_IDS, PROMOTION_CARDS_REQUIRED_INPUTS, PROMOTION_CARDS_SCHEMA_VERSION, PROMOTION_DECISION_REQUIRED_ARTIFACTS, PROMOTION_DECISION_REQUIRED_PASS_CHECK_IDS, PROMOTION_DECISION_SCHEMA_VERSION, PROMOTION_POLICY_DEFAULT_LIMITS, PROMOTION_POLICY_REQUIRED_FORBIDDEN_RULES, PROMOTION_POLICY_SCHEMA_VERSION, PROMOTION_ROLLBACK_RECEIPT_SCHEMA_VERSION, PROMOTION_RELEASE_RECORD_REQUIRED_ARTIFACTS, PROMOTION_RELEASE_RECORD_VALIDATED_ARTIFACTS, PROMOTION_RELEASE_RECORD_SCHEMA_VERSION, _JSON_ARTIFACT_ROLES as _PROMOTION_JSON_ARTIFACT_ROLES, build_promotion_decision as _build_promotion_decision, _decision_metrics as _build_promotion_decision_metrics, _promotion_external_eval_checks as _build_promotion_external_eval_checks, _promotion_external_eval_lineage as _build_promotion_external_eval_lineage, promotion_release_record_check_ids
+from ..governance import _unsupported_claim_markers
 from ..promotion_archive import PROMOTION_ARCHIVE_SCHEMA_VERSION
 from ..promotion_gate import PROMOTION_LEDGER_GATE_POLICY_SCHEMA_VERSION, PROMOTION_LEDGER_GATE_SCHEMA_VERSION, evaluate_promotion_ledger_gate
 from ..promotion_ledger import PROMOTION_LEDGER_SCHEMA_VERSION
@@ -2078,10 +2079,10 @@ def _validate_promotion_card_text(value: Any, target: ValidationTarget, source_p
     if card_path is None or not card_path.exists() or not card_path.is_file():
         return
     try:
-        text = card_path.read_text(encoding="utf-8").lower()
+        text = card_path.read_text(encoding="utf-8")
     except OSError:
         return
-    markers = [marker for marker in ("unsupported claim", "todo", "tbd") if marker in text]
+    markers = _unsupported_claim_markers(text)
     if markers:
         target.errors.append(f"{label} contains unsupported claim marker(s): {', '.join(markers)}.")
 
@@ -3062,12 +3063,7 @@ def _validate_current_promotion_release_artifacts(
         )
     except (OSError, UnicodeDecodeError):
         release_notes = ""
-    unsupported_markers = [
-        marker
-        for marker in ("unsupported claim", "todo", "tbd")
-        if marker in release_notes.lower()
-    ]
-    if not release_notes.strip() or unsupported_markers:
+    if not release_notes.strip() or _unsupported_claim_markers(release_notes):
         target.errors.append(
             "promotion_release_record current release notes must be readable, non-empty, and contain no unsupported markers."
         )
