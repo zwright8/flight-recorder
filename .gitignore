@@ -11,6 +11,8 @@ __pycache__/
 .codex/
 .codex-*/
 .hfr-events/
+.hfr-openclaw/
+.openclaw/trajectory-exports/
 .omx/
 build/
 dist/

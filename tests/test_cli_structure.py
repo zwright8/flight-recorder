@@ -16,7 +16,7 @@ from flightrecorder._cli.artifacts import VALIDATE_APPEND_OPTIONS
 from flightrecorder.validation import validate_artifacts
 
 
-EXPECTED_PARSER_CONTRACT_SHA256 = "672f4c6c9d23465fafcf6ab1e525855f1313d709a03569e79eeebd17ca17ca69"
+EXPECTED_PARSER_CONTRACT_SHA256 = "fc9e85aff04f70d8ec27e22fced06df270a86b579a1cd10935281b2cfcaeee25"
 EXPECTED_COMMAND_ORDER = (
     "normalize", "score", "report", "digest", "capture-state", "verify-state",
     "state-validators", "diff-state", "run", "replay", "replay-bundle", "run-suite",

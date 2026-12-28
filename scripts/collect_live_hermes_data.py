@@ -517,6 +517,7 @@ def run_tasks(
         write_dummy_home_secret(home_dir)
         write_observer_plugin(
             hermes_home / "plugins" / "flight_recorder_live",
+            hermes_root=hermes_root,
             description="Flight Recorder live data collection plugin",
         )
         write_runtime_config(

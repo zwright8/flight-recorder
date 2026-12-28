@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from ..native_traces import NATIVE_FORMATS
+
 
 RUN_SUITE_SCHEMA_VERSION = "hfr.run_suite.v1"
 
@@ -19,6 +21,7 @@ TRACE_FORMAT_CHOICES = [
     "trajectory_jsonl",
     "observer_jsonl",
     "openclaw_jsonl",
+    *NATIVE_FORMATS,
     "coven_jsonl",
     "atof_jsonl",
     "atif_json",

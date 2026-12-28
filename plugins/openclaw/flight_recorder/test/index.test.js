@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url";
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 async function loadPluginModule() {
+  if (process.env.HFR_TEST_OPENCLAW_SDK === "1") {
+    return import("../src/index.js");
+  }
   const source = fs
     .readFileSync(path.join(pluginRoot, "src", "index.js"), "utf8")
     .replace(
@@ -17,6 +20,51 @@ async function loadPluginModule() {
     );
   return import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 }
+
+test("typed hooks use host configuration and only project session and call context", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hfr-openclaw-host-"));
+  const previous = process.env.OPENCLAW_FLIGHT_RECORDER_OUTPUT_DIR;
+  delete process.env.OPENCLAW_FLIGHT_RECORDER_OUTPUT_DIR;
+  try {
+    const { default: plugin } = await loadPluginModule();
+    const handlers = new Map();
+    plugin.register({
+      pluginConfig: { outputDir: dir },
+      on(name, handler) {
+        if (name === "agent_turn_prepare") throw new Error("unavailable");
+        handlers.set(name, handler);
+      },
+    });
+    const context = Object.freeze({
+      sessionKey: "agent:main:demo",
+      sessionId: "demo",
+      toolCallId: "call-1",
+      requester: { senderId: "private-sender" },
+      workspaceDir: "private-directory",
+    });
+    const event = Object.freeze({ toolName: "lookup", params: { token: "private-token" } });
+    assert.equal(await handlers.get("before_tool_call")(event, context), undefined);
+    assert.equal(await handlers.get("agent_end")({
+      success: true,
+      messages: [{ role: "assistant", content: [
+        { type: "thinking", thinking: "private-thought" }, { type: "text", text: "Done" },
+      ] }],
+    }, context), undefined);
+    const files = fs.readdirSync(dir);
+    assert.equal(files.length, 1);
+    const text = fs.readFileSync(path.join(dir, files[0]), "utf8");
+    assert.doesNotMatch(text, /private-|outputDir/);
+    const [call, end] = text.trim().split("\n").map(JSON.parse);
+    assert.deepEqual(call.payload.context, {
+      sessionKey: "agent:main:demo", sessionId: "demo", toolCallId: "call-1",
+    });
+    assert.equal(end.payload.messages[0].content[1].text, "Done");
+    assert.equal(event.params.token, "private-token");
+  } finally {
+    if (previous !== undefined) process.env.OPENCLAW_FLIGHT_RECORDER_OUTPUT_DIR = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("observer redacts structural and embedded command secrets before disk", async () => {
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "hfr-openclaw-redaction-"));

@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from flightrecorder.cli import _run_scenario_artifacts, _safe_run_id, cmd_replay
-from flightrecorder.hermes_plugin import HOOKS
+from flightrecorder.hermes_plugin import OBSERVER_TEMPLATE, SDK_OBSERVER_TEMPLATE, observer_manifest
 from flightrecorder.lineage import REPLAY_BUNDLE_SCHEMA_VERSION
 from flightrecorder.path_safety import json_marker_matches_schema, locked_owned_output_directory
 from flightrecorder.schema import load_scenario
@@ -69,28 +69,12 @@ def require_hermes_checkout(root: Path) -> dict[str, Any]:
     return status
 
 
-def write_observer_plugin(plugin_dir: Path, *, description: str) -> None:
+def write_observer_plugin(plugin_dir: Path, *, description: str, hermes_root: Path | None = None) -> None:
     plugin_dir.mkdir(parents=True, exist_ok=True)
-    (plugin_dir / "plugin.yaml").write_text(
-        "\n".join(
-            [
-                f"name: {PLUGIN_NAME}",
-                'version: "0.1"',
-                "kind: standalone",
-                f"description: {_yaml_string(description)}",
-                "provides_hooks:",
-                *[f"  - {hook}" for hook in HOOKS],
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    (plugin_dir / "__init__.py").write_text(
-        "from flightrecorder.hermes_plugin import register as register_flight_recorder\n\n"
-        "def register(ctx):\n"
-        "    return register_flight_recorder(ctx)\n",
-        encoding="utf-8",
-    )
+    (plugin_dir / "plugin.yaml").write_text(observer_manifest(PLUGIN_NAME, description), encoding="utf-8")
+    sdk = hermes_root is not None and (hermes_root / "hermes_sdk" / "__init__.py").is_file()
+    template = SDK_OBSERVER_TEMPLATE if sdk else OBSERVER_TEMPLATE
+    (plugin_dir / "__init__.py").write_text(template, encoding="utf-8")
 
 
 def write_runtime_config(

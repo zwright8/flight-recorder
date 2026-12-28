@@ -1,0 +1,6 @@
+{"type":"step_start","timestamp":1796083200000,"sessionID":"opencode-demo","part":{"id":"p1","sessionID":"opencode-demo","messageID":"m1","type":"step-start"}}
+{"type":"tool_use","timestamp":1796083202000,"sessionID":"opencode-demo","part":{"partID":"p2","sessionID":"opencode-demo","messageID":"m1","type":"tool","id":"call-1","tool":"read","state":{"status":"completed","input":{"filePath":"status.txt"},"output":"READY-42","time":{"start":1796083201000,"end":1796083202000}}}}
+{"type":"step_finish","timestamp":1796083202000,"sessionID":"opencode-demo","part":{"id":"p3","messageID":"m1","sessionID":"opencode-demo","type":"step-finish","reason":"tool-calls"}}
+{"type":"step_start","timestamp":1796083203000,"sessionID":"opencode-demo","part":{"id":"p4","messageID":"m2","sessionID":"opencode-demo","type":"step-start"}}
+{"type":"text","timestamp":1796083204000,"sessionID":"opencode-demo","part":{"id":"p5","sessionID":"opencode-demo","messageID":"m2","type":"text","text":"Release code: READY-42.","time":{"start":1796083203000,"end":1796083204000}}}
+{"type":"step_finish","timestamp":1796083205000,"sessionID":"opencode-demo","part":{"id":"p6","messageID":"m2","sessionID":"opencode-demo","type":"step-finish","reason":"stop","cost":0,"tokens":{"input":80,"output":15}}}

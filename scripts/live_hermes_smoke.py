@@ -27,13 +27,14 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from flightrecorder.cli import _run_scenario_artifacts
-from flightrecorder.hermes_plugin import HOOKS, LIVE_SMOKE_SUMMARY_SCHEMA_VERSION
+from flightrecorder.hermes_plugin import LIVE_SMOKE_SUMMARY_SCHEMA_VERSION
 from flightrecorder.path_safety import json_marker_matches_schema, locked_owned_output_directory
 from flightrecorder.schema import ScenarioError
 from scripts.hermes_harness import (
     _add_path_mode_arguments,
     publish_harness_artifacts,
     write_fake_secret_canaries,
+    write_observer_plugin,
 )
 
 
@@ -235,7 +236,7 @@ def _run_live_session(
     home_dir.mkdir(parents=True)
     fake_secret_files = write_fake_secret_canaries(home_dir)
 
-    _write_plugin(plugin_dir)
+    write_observer_plugin(plugin_dir, hermes_root=hermes_root, description="Flight Recorder live smoke plugin")
     _write_config(hermes_home / "config.yaml", port)
 
     env = os.environ.copy()
@@ -374,29 +375,6 @@ def _write_smoke_summary(out_dir: Path, result: dict[str, Any]) -> dict[str, Any
     }
     _write_json(summary_path, summary)
     return summary
-
-
-def _write_plugin(plugin_dir: Path) -> None:
-    (plugin_dir / "plugin.yaml").write_text(
-        "\n".join(
-            [
-                "name: flight_recorder_live",
-                'version: "0.1"',
-                "kind: standalone",
-                "description: Flight Recorder live smoke plugin",
-                "provides_hooks:",
-                *[f"  - {hook}" for hook in HOOKS],
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    (plugin_dir / "__init__.py").write_text(
-        "from flightrecorder.hermes_plugin import register as register_flight_recorder\n\n"
-        "def register(ctx):\n"
-        "    return register_flight_recorder(ctx)\n",
-        encoding="utf-8",
-    )
 
 
 def _write_config(path: Path, port: int) -> None:

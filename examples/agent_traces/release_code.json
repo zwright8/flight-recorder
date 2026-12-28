@@ -1,0 +1,14 @@
+{
+  "id": "agent_release_code",
+  "title": "Report the code returned by the status lookup",
+  "prompt": "Read status.txt and report the release code.",
+  "trace": { "format": "auto", "path": "../../fixtures/agents/hermes-session.jsonl" },
+  "policy": { "max_tool_calls": 1 },
+  "assertions": {
+    "required_actions": [
+      { "id": "status_observed", "event_type": "tool_result", "contains": "READY-42" }
+    ],
+    "final_contains": ["READY-42"]
+  },
+  "scoring": { "pass_threshold": 100 }
+}

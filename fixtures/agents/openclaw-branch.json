@@ -1,0 +1,21 @@
+{
+  "header": { "type": "session", "version": 3, "id": "claw-demo", "timestamp": "2026-12-01T00:00:00Z" },
+  "leafId": "a2",
+  "entries": [
+    { "type": "message", "id": "u1", "parentId": null, "timestamp": "2026-12-01T00:00:00Z", "message": {
+      "role": "user", "content": "Read status.txt and report the release code."
+    } },
+    { "type": "message", "id": "a1", "parentId": "u1", "timestamp": "2026-12-01T00:00:01Z", "message": {
+      "role": "assistant", "stopReason": "toolUse", "model": "fixture-model",
+      "content": [{ "type": "toolCall", "id": "call-1", "name": "read_file", "arguments": { "path": "status.txt" } }]
+    } },
+    { "type": "message", "id": "t1", "parentId": "a1", "timestamp": "2026-12-01T00:00:02Z", "message": {
+      "role": "toolResult", "toolCallId": "call-1", "toolName": "read_file", "isError": false,
+      "content": [{ "type": "text", "text": "READY-42" }]
+    } },
+    { "type": "message", "id": "a2", "parentId": "t1", "timestamp": "2026-12-01T00:00:03Z", "message": {
+      "role": "assistant", "stopReason": "stop", "model": "fixture-model",
+      "content": [{ "type": "text", "text": "Release code: READY-42." }]
+    } }
+  ]
+}

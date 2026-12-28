@@ -8,19 +8,20 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .trace_events import TRACE_SCHEMA_VERSION, AdapterError, _event, _stringify, _trace
+from .native_traces import NATIVE_FORMATS, detect_native_format, normalize_native
 from .trajectory_v2 import (
     TRAJECTORY_V2_SCHEMA_VERSION,
     trajectory_v2_context_from_path,
     trajectory_v2_from_trace,
 )
 
-TRACE_SCHEMA_VERSION = "hfr.trace.v1"
 OPENCLAW_EVENT_SCHEMA_VERSION = "hfr.openclaw.event.v1"
 COVEN_EVENT_SCHEMA_VERSION = "hfr.coven.event.v1"
 
 TOOL_CALL_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL)
 TOOL_RESPONSE_RE = re.compile(r"<tool_response>\s*(.*?)\s*</tool_response>", re.DOTALL)
-THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+THINK_RE = re.compile(r"<think>.*?(?:</think>|\Z)", re.DOTALL | re.IGNORECASE)
 
 OPENCLAW_HOOKS = {
     "agent_end",
@@ -58,10 +59,6 @@ COVEN_EVENT_KINDS = {
 }
 
 
-class AdapterError(ValueError):
-    """Raised when a trace cannot be normalized."""
-
-
 def normalize_trace(path: str | Path, fmt: str = "auto") -> dict[str, Any]:
     """Normalize a trace artifact into the hfr.trace.v1 shape."""
     trace_path = Path(path)
@@ -72,6 +69,12 @@ def normalize_trace(path: str | Path, fmt: str = "auto") -> dict[str, Any]:
     if fmt == "auto":
         selected = detect_format(trace_path)
 
+    if selected in NATIVE_FORMATS:
+        if trace_path.suffix.lower() == ".json":
+            rows = [json.loads(trace_path.read_text(encoding="utf-8"))]
+        else:
+            rows = _read_jsonl(trace_path)
+        return normalize_native(rows, selected, trace_path.stem)
     if selected == "trajectory_jsonl":
         return normalize_trajectory_jsonl(trace_path)
     if selected == "observer_jsonl":
@@ -127,6 +130,14 @@ def detect_format(path: Path) -> str:
             return "openclaw_jsonl"
         if first.get("schema_version") == COVEN_EVENT_SCHEMA_VERSION:
             return "coven_jsonl"
+        hook = first.get("hook") or first.get("event") or first.get("name")
+        if isinstance(hook, str) and hook in OPENCLAW_HOOKS:
+            return "openclaw_jsonl"
+        if isinstance(hook, str) and hook in OBSERVER_HOOKS:
+            return "observer_jsonl"
+        native_format = detect_native_format(first)
+        if native_format:
+            return native_format
         if first.get("type") in COVEN_STREAM_EVENT_TYPES:
             return "coven_jsonl"
         if first.get("kind") in COVEN_EVENT_KINDS and ("payload_json" in first or "payload" in first):
@@ -135,11 +146,6 @@ def detect_format(path: Path) -> str:
             return "trajectory_jsonl"
         if first.get("schema_version", "").startswith("ATIF") or "steps" in first:
             return "atif_json"
-        hook = first.get("hook") or first.get("event") or first.get("name")
-        if hook in OPENCLAW_HOOKS:
-            return "openclaw_jsonl"
-        if hook in OBSERVER_HOOKS:
-            return "observer_jsonl"
         if first.get("kind") in {"scope", "mark"}:
             return "atof_jsonl"
     raise AdapterError(f"Unable to detect trace format for {path}")
@@ -283,6 +289,7 @@ def normalize_observer_jsonl(path: Path) -> dict[str, Any]:
     final_answer = ""
     model = "unknown"
     session_id = path.stem
+    completed = None
 
     for row in rows:
         if not isinstance(row, dict):
@@ -291,7 +298,13 @@ def normalize_observer_jsonl(path: Path) -> dict[str, Any]:
         payload = row.get("payload") if isinstance(row.get("payload"), dict) else row
         session_id = payload.get("session_id") or payload.get("parent_session_id") or session_id
         model = payload.get("model") or model
-        if hook == "pre_tool_call":
+        previous_count = len(events)
+        if hook == "on_session_end":
+            if payload.get("failed") or payload.get("interrupted"):
+                completed = False
+            elif isinstance(payload.get("completed"), bool):
+                completed = payload["completed"]
+        elif hook == "pre_tool_call":
             events.append(
                 _event(
                     "tool_call",
@@ -313,16 +326,16 @@ def normalize_observer_jsonl(path: Path) -> dict[str, Any]:
                     tool_name=str(payload.get("tool_name") or "unknown"),
                     status=payload.get("status") or "unknown",
                     tool_call_id=payload.get("tool_call_id"),
-                    text=_stringify(result or payload.get("error_message") or ""),
+                    text=_stringify(result if result is not None else payload.get("error_message")),
                     result=result,
                     order=len(events),
                 )
             )
         elif hook == "post_llm_call":
-            final_answer = str(payload.get("assistant_response") or payload.get("output") or final_answer)
+            final_answer = _strip_assistant_markup(str(payload.get("assistant_response") or payload.get("output") or final_answer))
             events.append(_event("assistant_message", payload.get("session_id") or session_id, text=final_answer, order=len(events)))
         elif hook == "pre_llm_call":
-            events.append(_event("user_message", payload.get("session_id") or session_id, text=str(payload.get("user_message") or ""), order=len(events)))
+            events.append(_event("user_message", session_id, text=_render_message_value(payload.get("user_message"), None), order=len(events)))
         elif hook == "subagent_start":
             events.append(_subagent_event("subagent_start", payload, len(events)))
         elif hook == "subagent_stop":
@@ -330,9 +343,14 @@ def normalize_observer_jsonl(path: Path) -> dict[str, Any]:
         elif hook in {"pre_approval_request", "post_approval_response"}:
             events.append(_event("approval", payload.get("session_id") or session_id, text=_stringify(payload), status=payload.get("choice"), order=len(events)))
         elif hook in {"pre_api_request", "post_api_request", "api_request_error"}:
-            events.append(_event("api_call", payload.get("session_id") or session_id, text=hook, status=payload.get("status_code") or payload.get("finish_reason"), order=len(events)))
+            status = payload.get("status_code") or payload.get("finish_reason")
+            events.append(_event("api_call", session_id, text=hook, status=str(status) if status is not None else None, order=len(events)))
+        if len(events) > previous_count:
+            events[-1].update(_observable_event_kwargs(payload))
+            if row.get("captured_at") and not events[-1].get("timestamp"):
+                events[-1]["timestamp"] = row["captured_at"]
 
-    return _trace(session_id, "observer_jsonl", model, events, final_answer, {"completed": None})
+    return _trace(session_id, "observer_jsonl", model, events, final_answer, {"completed": completed})
 
 
 def normalize_openclaw_jsonl(path: Path) -> dict[str, Any]:
@@ -356,15 +374,12 @@ def normalize_openclaw_jsonl(path: Path) -> dict[str, Any]:
             continue
         observed_hooks.append(hook)
         context = _dict_value(payload, "context") or _dict_value(payload, "ctx") or {}
-        session_id = str(
-            _first_present(
-                payload,
-                context,
-                row,
-                keys=("sessionId", "session_id", "sessionKey", "session_key", "runId", "run_id"),
-                default=session_id,
-            )
-        )
+        identity = _first_present(context, payload, row, keys=("sessionId", "session_id"))
+        key = _first_present(context, payload, row, keys=("sessionKey", "session_key", "requesterSessionKey"))
+        if identity:
+            session_id = str(identity)
+        elif session_id == path.stem:
+            session_id = str(key or _first_present(context, payload, keys=("runId", "run_id"), default=session_id))
         model = str(
             _first_present(
                 payload,
@@ -384,7 +399,7 @@ def normalize_openclaw_jsonl(path: Path) -> dict[str, Any]:
         timestamp = row.get("captured_at") or row.get("timestamp") or payload.get("timestamp")
 
         if hook in {"session_start", "session_end"}:
-            if hook == "session_end":
+            if hook == "session_end" and completed is None:
                 completed = _openclaw_completed(payload, default=True)
             events.append(
                 _event(
@@ -434,7 +449,7 @@ def normalize_openclaw_jsonl(path: Path) -> dict[str, Any]:
                 )
             )
         elif hook in {"llm_output", "before_agent_reply", "before_agent_finalize", "agent_end"}:
-            answer = _openclaw_output_text(payload, fallback=False)
+            answer = _strip_assistant_markup(_openclaw_output_text(payload, fallback=False))
             if answer:
                 final_answer = answer
             if hook == "agent_end":
@@ -444,7 +459,7 @@ def normalize_openclaw_jsonl(path: Path) -> dict[str, Any]:
                     "assistant_message",
                     session_id,
                     status=_openclaw_status(payload, "ok"),
-                    text=answer or _stringify(payload),
+                    text=answer,
                     timestamp=timestamp,
                     source_hook=hook,
                     order=len(events),
@@ -500,6 +515,11 @@ def normalize_openclaw_jsonl(path: Path) -> dict[str, Any]:
                     order=len(events),
                 )
             )
+
+        if payload.get("durationMs") is not None:
+            events[-1]["duration_ms"] = payload["durationMs"]
+        if isinstance(payload.get("usage"), dict):
+            events[-1]["token_usage"] = payload["usage"]
 
     metadata = {
         "completed": completed,
@@ -715,38 +735,6 @@ def normalize_atif_json(path: Path) -> dict[str, Any]:
     return _trace(session_id, "atif_json", agent.get("model_name") or "unknown", events, final_answer, {"completed": None})
 
 
-def _trace(
-    session_id: str,
-    source_format: str,
-    model: str,
-    events: list[dict[str, Any]],
-    final_answer: str,
-    metadata: dict[str, Any],
-) -> dict[str, Any]:
-    return {
-        "schema_version": TRACE_SCHEMA_VERSION,
-        "session": {"id": session_id, "source_format": source_format, "model": model},
-        "events": events,
-        "final_answer": final_answer,
-        "metadata": metadata,
-    }
-
-
-def _event(event_type: str, session_id: str, **kwargs: Any) -> dict[str, Any]:
-    event = {
-        "type": event_type,
-        "session_id": session_id,
-        "parent_session_id": kwargs.pop("parent_session_id", None),
-        "tool_name": kwargs.pop("tool_name", None),
-        "args": kwargs.pop("args", {}),
-        "status": kwargs.pop("status", None),
-        "text": kwargs.pop("text", ""),
-        "timestamp": kwargs.pop("timestamp", None),
-    }
-    event.update(kwargs)
-    return event
-
-
 def _observable_event_kwargs(source: dict[str, Any]) -> dict[str, Any]:
     """Copy only observable timing/identity fields; never hidden reasoning."""
 
@@ -774,7 +762,7 @@ def _subagent_event(event_type: str, payload: dict[str, Any], order: int) -> dic
         event_type,
         payload.get("child_session_id") or payload.get("session_id") or payload.get("parent_session_id") or "unknown",
         parent_session_id=payload.get("parent_session_id"),
-        status=payload.get("status"),
+        status=payload.get("status") or payload.get("child_status"),
         text=str(payload.get("child_summary") or payload.get("child_goal") or ""),
         child_session_id=payload.get("child_session_id"),
         child_subagent_id=payload.get("child_subagent_id"),
@@ -813,34 +801,30 @@ def _openclaw_tool_args(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _openclaw_input_text(payload: dict[str, Any]) -> str:
     for path in (
+        "prompt",
         "messages",
         "request.messages",
-        "history",
-        "prompt",
         "input",
         "text",
         "message",
         "userMessage",
-        "systemPrompt",
+        "history",
     ):
         value = _nested_get(payload, path)
-        text = _render_message_value(value, roles=None)
+        text = _render_message_value(value, roles={"user", "human"})
         if text:
             return text
-    return _stringify(payload)
+    return ""
 
 
 def _openclaw_output_text(payload: dict[str, Any], *, fallback: bool = True) -> str:
-    for path in ("finalMessages", "outputMessages", "messages", "response.messages"):
-        value = _nested_get(payload, path)
-        text = _render_message_value(value, roles={"assistant", "model"})
-        if text:
-            return text
     for path in (
         "assistantTexts",
         "assistantText",
         "finalAnswer",
         "final_answer",
+        "lastAssistantMessage",
+        "lastAssistant",
         "answer",
         "output",
         "text",
@@ -863,11 +847,17 @@ def _openclaw_output_text(payload: dict[str, Any], *, fallback: bool = True) -> 
         text = _render_message_value(value, roles={"assistant", "model"})
         if text:
             return text
+    for path in ("finalMessages", "outputMessages", "messages", "response.messages"):
+        messages = _nested_get(payload, path)
+        if isinstance(messages, list):
+            for message in reversed(messages):
+                if isinstance(message, dict) and message.get("role") in ("assistant", "model"):
+                    return _render_message_value(message, roles=None)
     return _stringify(payload) if fallback else ""
 
 
 def _openclaw_status(payload: dict[str, Any], default: str) -> str:
-    if payload.get("error") or payload.get("errorMessage") or payload.get("error_message"):
+    if payload.get("error") or payload.get("errorMessage") or payload.get("error_message") or _nested_get(payload, "result.isError"):
         return "error"
     success = payload.get("success")
     if success is False:
@@ -893,14 +883,14 @@ def _openclaw_subagent_event(
         _first_present(
             payload,
             context,
-            keys=("childSessionId", "child_session_id", "subagentSessionId", "sessionId", "session_id"),
+        keys=("childSessionId", "child_session_id", "subagentSessionId", "childSessionKey", "targetSessionKey", "sessionId", "session_id"),
             default=session_id,
         )
     )
     parent_session_id = _first_present(
         payload,
         context,
-        keys=("parentSessionId", "parent_session_id", "parentSessionKey", "sessionKey", "session_id"),
+        keys=("parentSessionId", "parent_session_id", "parentSessionKey", "requesterSessionKey", "sessionKey", "session_id"),
         default=session_id,
     )
     return _event(
@@ -1153,6 +1143,8 @@ def _render_message_value(value: Any, roles: set[str] | None) -> str:
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
+        if value.get("type") in ("thinking", "redacted_thinking", "reasoning", "toolCall", "tool_use", "image"):
+            return ""
         role = str(value.get("role") or value.get("from") or "").lower()
         if roles is not None and role and role not in roles:
             return ""
@@ -1160,7 +1152,7 @@ def _render_message_value(value: Any, roles: set[str] | None) -> str:
             text = _render_message_value(value.get(key), roles=None)
             if text:
                 return text
-        return _stringify(value)
+        return "" if role else _stringify(value)
     if isinstance(value, list):
         rendered = []
         for item in value:
@@ -1225,11 +1217,3 @@ def _strip_assistant_markup(text: str) -> str:
     text = THINK_RE.sub("", text)
     text = TOOL_CALL_RE.sub("", text)
     return text.strip()
-
-
-def _stringify(value: Any) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, str):
-        return value
-    return json.dumps(value, ensure_ascii=False, sort_keys=True)

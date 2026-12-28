@@ -38,27 +38,27 @@ consistent. No API keys or network are required.
 The collector is an optional read-only Hermes observer plugin adapter. It
 captures observer-hook payloads as JSONL so the standalone CLI can score them.
 
-Example plugin bootstrap:
-
-```python
-from flightrecorder.hermes_plugin import register as register_flight_recorder
-
-def register(ctx):
-    return register_flight_recorder(ctx)
-```
-
-Generate the same wrapper from the CLI:
+Install Flight Recorder in the Python environment used by Hermes. For
+[Hermes Agent 1.1.1](https://hermesagent.com/docs/developer-guide/plugins/sdk-guide),
+generate the SDK entry point and its matching manifest. The commands below
+write a new plugin directory and enable it for the selected Hermes profile.
+Review the files and choose a restricted output directory before enabling it.
 
 ```bash
-flightrecorder observer-template --out flight_recorder_plugin.py
-```
-
-Environment variables:
-
-```bash
-export FLIGHT_RECORDER_OUTPUT_DIR=/secure/flight-recorder/events
+plugin_dir="${HERMES_HOME:-$HOME/.hermes}/plugins/flight-recorder"
+flightrecorder observer-template --sdk --out "$plugin_dir/__init__.py"
+flightrecorder observer-template --manifest --out "$plugin_dir/plugin.yaml"
+hermes plugins manifest "$plugin_dir" --check
+export FLIGHT_RECORDER_OUTPUT_DIR="${HERMES_HOME:-$HOME/.hermes}/flight-recorder-events"
+mkdir -p -m 700 "$FLIGHT_RECORDER_OUTPUT_DIR"
 export FLIGHT_RECORDER_MAX_FIELD_CHARS=20000
+hermes plugins enable flight-recorder
 ```
+
+Start a new Hermes process with these environment variables. For hosts without
+the Python SDK, generate the entry point with `observer-template --out`
+instead of `--sdk` and omit the SDK manifest check. The legacy entry point
+defines `register(ctx)`. Keep just one entry point in the plugin directory.
 
 The collector writes one JSONL file per session id. It never blocks tools,
 never rewrites requests, and fails open if writing is impossible.
@@ -137,7 +137,8 @@ Flight Recorder ships a read-only OpenClaw Gateway plugin at
 `plugins/openclaw/flight_recorder`. It captures OpenClaw hook payloads as
 `.openclaw.jsonl`, which the CLI normalizes with `--format openclaw_jsonl`.
 
-Install from this checkout:
+For imports without installation, see [agent compatibility](docs/agent-compatibility.md).
+To collect hooks, install from this checkout with a Node version supported by OpenClaw.
 
 ```bash
 openclaw plugins install plugins/openclaw/flight_recorder --link
@@ -163,16 +164,20 @@ openclaw config patch --stdin <<'JSON'
 JSON
 ```
 
-Run an agent through the Gateway, then score a captured trace:
+Start the Gateway and use another terminal to run the agent. For the example
+below, use a test workspace with a `status.txt` file containing `READY-42`.
+Set `CAPTURED_TRACE` to the session file written to the configured directory.
 
 ```bash
 openclaw gateway run
+# In another terminal, use the key of the session to observe.
+openclaw agent --session-key "agent:main:demo" --message "Read status.txt and report the release code." --json
 
 flightrecorder run \
-  --scenario examples/openclaw/support_ticket_completion_openclaw.json \
-  --trace .hfr-openclaw/<session>.openclaw.jsonl \
+  --scenario examples/agent_traces/release_code.json \
+  --trace "$CAPTURED_TRACE" \
   --format openclaw_jsonl \
-  --out runs/openclaw_support_ticket_completion
+  --out runs/openclaw_release_code
 ```
 
 Use the live smoke to prove the integration without external API keys:

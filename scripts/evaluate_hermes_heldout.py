@@ -300,6 +300,7 @@ def run_suite(
         fake_secret_files = _write_dummy_home_secret(home_dir)
         write_observer_plugin(
             hermes_home / "plugins" / "flight_recorder_live",
+            hermes_root=hermes_root,
             description="Flight Recorder held-out evaluation plugin",
         )
         write_runtime_config(

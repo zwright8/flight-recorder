@@ -7,6 +7,7 @@ import argparse
 from ..scenario_quality import build_scenario_quality
 from ..artifacts import ArtifactError, build_suite_trend, compare_scorecards, compare_suites, write_compare_report, write_junit, write_markdown_summary, write_suite_compare_report, write_suite_trend_report
 from ..scenario_check import check_scenarios, discover_scenarios
+from ..hermes_plugin import OBSERVER_TEMPLATE, SDK_OBSERVER_TEMPLATE, observer_manifest
 import json
 from ..validation import EVAL_SUITE_MANIFEST_SCHEMA_VERSION, VALIDATION_SCHEMA_VERSION, validate_artifacts, validate_trainer_preflight
 from ..report import write_index, write_report
@@ -87,7 +88,9 @@ def cmd_trend_suite(args: argparse.Namespace) -> int:
 
 
 def cmd_observer_template(args: argparse.Namespace) -> int:
-    rendered = OBSERVER_TEMPLATE
+    rendered = SDK_OBSERVER_TEMPLATE if args.sdk else OBSERVER_TEMPLATE
+    if args.manifest:
+        rendered = observer_manifest()
     if args.out:
         path = Path(args.out)
         if path.exists() and not args.force:
@@ -255,22 +258,6 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 0 if summary["passed"] else 1
 
 
-OBSERVER_TEMPLATE = '''"""Read-only Flight Recorder observer plugin.
-
-Install `flight-recorder`, set FLIGHT_RECORDER_OUTPUT_DIR to a
-restricted directory, then load this plugin through Hermes' plugin mechanism.
-The collector records observer-hook JSONL only; it does not block or mutate
-Hermes tools, prompts, memory, or model requests.
-"""
-
-from flightrecorder.hermes_plugin import register as register_flight_recorder
-
-
-def register(ctx):
-    return register_flight_recorder(ctx)
-'''
-
-
 def register_artifacts_1(subparsers: argparse._SubParsersAction) -> None:
     index = subparsers.add_parser("index", help="Build an index for generated run reports")
     index.add_argument("--runs", required=True)
@@ -366,6 +353,9 @@ def register_artifacts_1(subparsers: argparse._SubParsersAction) -> None:
 
 def register_artifacts_2(subparsers: argparse._SubParsersAction) -> None:
     observer = subparsers.add_parser("observer-template", help="Print or write a read-only Hermes observer plugin template")
+    template = observer.add_mutually_exclusive_group()
+    template.add_argument("--sdk", action="store_true", help="Emit a Hermes Python SDK entry point")
+    template.add_argument("--manifest", action="store_true", help="Emit plugin.yaml instead of __init__.py")
     observer.add_argument("--out", help="Write the template to this path instead of stdout")
     observer.add_argument("--force", action="store_true", help="Overwrite --out when it already exists")
     observer.set_defaults(func=cmd_observer_template)

@@ -69,8 +69,8 @@ Flight Recorder is the deterministic evidence layer between agent harnesses and
 model-improvement loops. It helps teams:
 
 - prove task completion from observable events instead of final-answer claims,
-- normalize traces from Hermes, OpenClaw, Coven, mock runners, and
-  Codex-style harnesses,
+- normalize traces from Hermes, OpenClaw, Codex CLI, Claude Code, Gemini CLI,
+  OpenCode, Coven, and mock runners,
 - score runs against explicit scenario contracts,
 - block weak, unsafe, malformed, or low-signal evidence,
 - export redacted training datasets with lineage and split metadata,
@@ -107,7 +107,7 @@ those systems auditable.
 | Layer | Purpose | Main entry points |
 | --- | --- | --- |
 | Evidence | Normalize traces, score scenarios, build evidence bundles, gate readiness. | `flightrecorder run`, `run-suite`, `evidence-bundle`, `gate-suite`, `validate` |
-| Harness | Run or replay tasks through mock, Hermes, OpenClaw, Coven, or Codex-style runners. | `scripts/hermes_harness.py run-scenario`, `run-suite`, `probe-model`, `replay-trace` |
+| Harness | Run mock scenarios or import and replay recorded agent traces. | `scripts/hermes_harness.py run-scenario`, `run-suite`, `probe-model`, `publish-trace`, `replay-trace` |
 | Rollouts | Plan baseline/candidate/teacher harness batches, replayable environments, verifier gates, budgets, rejection-sampling gates, and mock rollout receipts. Scenario, verifier, and source-plan refs must replay from the artifact directory or they are redacted and blocked. | `agentic-rollout-plan`, `agentic-rollout-receipt`, `validate --agentic-rollout-receipt` |
 | Data | Turn validated runs into redacted SFT/DPO/reward/review datasets and registry handoffs after rejection-sampling and curation admission. Rejection-sampling and curation refs must replay from their artifact directory or they are redacted and blocked. | `rejection-sampling-gate`, `dataset-curation-receipt`, `flightrecorder goal3-handoff`, `export-rl`, `export-compare-rl`, `export-review`, `apply-review` |
 | Review/grading | Bind rubrics, mock model-grader dry runs, disagreement queues, calibration, human overrides, and training-admission gates. | `model-grader rubric`, `model-grader dry-run`, `model-grader disagreement-queue`, `model-grader override-receipt`, `model-grader gate` |
@@ -1233,12 +1233,15 @@ snapshot.
 
 ## Trace Inputs
 
-Supported trace families include:
+See the [agent compatibility matrix](docs/agent-compatibility.md) for tested
+versions, capture commands, and an offline example shared by six agents.
+Supported trace families include
 
-- Hermes trajectory JSONL from saved trajectories or batch-runner output,
+- Hermes session exports and trajectory JSONL from saved trajectories or batch-runner output,
 - observer-hook JSONL with events such as `pre_tool_call`, `post_tool_call`,
   `post_llm_call`, `subagent_start`, and `subagent_stop`,
-- OpenClaw plugin JSONL from `plugins/openclaw/flight_recorder`,
+- OpenClaw trajectory events, session branches, agent summaries and plugin JSONL,
+- Codex CLI, Claude Code, Gemini CLI and OpenCode event streams,
 - Coven `coven run --stream-json` JSONL and daemon/API event rows,
 - minimal ATOF JSONL and ATIF JSON for compatibility demos,
 - already-normalized `hfr.trace.v1` JSON.
@@ -1251,8 +1254,8 @@ review, training export, and replay tools to share.
 The guaranteed demo path is fixture-based, but optional live adapters can
 collect real traces when the corresponding runtime is installed:
 
-- `flightrecorder observer-template` generates a read-only Hermes observer
-  plugin template.
+- `flightrecorder observer-template --sdk` generates the [Hermes observer](DEPLOYMENT.md#live-hermes-collection).
+  Use `--manifest` for its manifest or omit both flags for legacy hosts.
 - `plugins/openclaw/flight_recorder` records OpenClaw Gateway agent, model,
   tool, session, and subagent hooks.
 - Coven `coven run --stream-json` output can be normalized directly.

@@ -58,6 +58,76 @@ _PAIR_CONTAINER_KEYS = {
 _LOCK = threading.Lock()
 
 
+OBSERVER_TEMPLATE = '''"""Read-only Flight Recorder observer for legacy Hermes hosts."""
+
+from flightrecorder.hermes_plugin import register as register_flight_recorder
+
+
+def register(ctx):
+    return register_flight_recorder(ctx)
+'''
+
+SDK_OBSERVER_TEMPLATE = '''"""Read-only Flight Recorder observer using the Hermes Python SDK."""
+
+from hermes_sdk import Plugin
+from flightrecorder.hermes_plugin import subscribe_observer
+
+plugin = Plugin()
+subscribe_observer(plugin)
+'''
+
+
+def observer_manifest(name: str = "flight-recorder", description: str = "Read-only Flight Recorder observer") -> str:
+    """Match the sorted capabilities emitted by hermes plugins manifest."""
+    return (
+        f"name: {name}\nversion: 1.0.0\nkind: standalone\n"
+        f"description: {json.dumps(description)}\n"
+        "optional_env: [FLIGHT_RECORDER_OUTPUT_DIR, FLIGHT_RECORDER_MAX_FIELD_CHARS]\n"
+        "provides_hooks:\n" + "".join(f"  - {hook}\n" for hook in sorted(HOOKS))
+    )
+
+
+def subscribe_observer(plugin: Any) -> None:
+    """Bind typed observers inside Hermes without requiring its SDK offline."""
+    from hermes_sdk import approval, model, session, subagent, tool, turn
+
+    for selector in (
+        session.started, turn.end, session.close, session.reset,
+        turn.before_start, turn.reply_ready,
+        model.request.started, model.request.finished, model.request.failed,
+        tool.observe_call, tool.finished, approval.requested, approval.resolved,
+        subagent.started, subagent.stopped,
+    ):
+        plugin.on(selector)(_sdk_observer(selector.name))
+
+
+# Never serialize the host context, model request, conversation history or reasoning.
+_OBSERVABLE_FIELDS = (
+    "session_id", "parent_session_id", "turn_id", "model", "tool_name", "tool_call_id",
+    "api_request_id", "status", "duration_ms", "status_code", "finish_reason",
+    "completed", "failed", "interrupted", "turn_exit_reason", "choice", "usage",
+    "command", "request_id", "surface",
+    "child_session_id", "child_subagent_id", "child_role", "child_status",
+    "child_goal", "child_summary", "error_message", "args", "result",
+    "user_message", "assistant_response",
+)
+
+
+def _sdk_observer(hook: str):
+    def observe(ctx, event):
+        try:
+            payload = {
+                key: value for key in _OBSERVABLE_FIELDS
+                if (value := getattr(event, key, None)) is not None
+            }
+            write_event(hook, payload)
+        except Exception:
+            # An unavailable sink must never change tool or turn decisions.
+            return None
+
+    return observe
+
+
 class _PayloadBudget:
     def __init__(self) -> None:
         self.remaining = _MAX_PAYLOAD_BYTES - _BUDGET_RESERVE_BYTES

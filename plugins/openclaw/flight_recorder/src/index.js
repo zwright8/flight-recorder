@@ -63,24 +63,41 @@ export { HOOKS, SCHEMA_VERSION, bound, redactText, writeEvent };
 export default definePluginEntry({
   id: "flight-recorder",
   name: "Flight Recorder",
+  description: "Record bounded, redacted OpenClaw hook events as Flight Recorder JSONL.",
   register(api) {
+    const config = api.pluginConfig ?? {};
     for (const hook of HOOKS) {
-      api.on(
-        hook,
-        async (event) => {
-          debug(`hook ${hook}`);
-          writeEvent(hook, event);
-          return undefined;
-        },
-        { priority: -100, timeoutMs: 1000 },
-      );
+      try {
+        api.on(
+          hook,
+          (event, ctx) => {
+            writeEvent(hook, event, ctx, config);
+          },
+          { priority: -100, timeoutMs: 1000 },
+        );
+      } catch {
+        // Older hosts and restricted profiles may not expose every hook.
+        debug(`hook unavailable: ${hook}`);
+      }
     }
   },
 });
 
-function writeEvent(hook, event) {
+function writeEvent(hook, event, ctx, config = {}) {
   try {
-    const config = pluginConfig(event);
+    if (ctx || event?.context) {
+      // Host context also contains services, requester details and accessors.
+      const context = {};
+      for (const key of [
+        "sessionKey", "sessionId", "runId", "agentId", "modelId",
+        "toolCallId", "requesterSessionKey", "childSessionKey",
+      ]) {
+        const value = ctx?.[key] ?? event?.context?.[key];
+        if (typeof value === "string") context[key] = value;
+      }
+      const { context: _originalContext, ...fields } = event;
+      event = { context, ...fields };
+    }
     const outputDir = process.env.OPENCLAW_FLIGHT_RECORDER_OUTPUT_DIR || config.outputDir || DEFAULT_OUTPUT_DIR;
     const fieldLimit = resolveMaxFieldChars(config);
     fs.mkdirSync(outputDir, { recursive: true });
@@ -91,9 +108,9 @@ function writeEvent(hook, event) {
       payload: bound(event, fieldLimit),
     };
     const fileName = sessionFileName(sessionKey(event));
-    fs.appendFileSync(path.join(outputDir, fileName), `${JSON.stringify(row)}\n`, "utf8");
-  } catch (error) {
-    debug(`write failed for ${hook}: ${error?.stack || error}`);
+    fs.appendFileSync(path.join(outputDir, fileName), `${JSON.stringify(row)}\n`, { encoding: "utf8", mode: 0o600 });
+  } catch {
+    debug(`write failed for ${hook}`);
     return undefined;
   }
   return undefined;
@@ -103,11 +120,6 @@ function debug(message) {
   if (process.env.OPENCLAW_FLIGHT_RECORDER_DEBUG === "1") {
     console.warn(`[flight-recorder] ${message}`);
   }
-}
-
-function pluginConfig(event) {
-  const config = event?.context?.pluginConfig;
-  return config && typeof config === "object" ? config : {};
 }
 
 function resolveMaxFieldChars(config) {
@@ -120,10 +132,11 @@ function sessionKey(event) {
   const context = event?.context && typeof event.context === "object" ? event.context : {};
   return (
     context.sessionKey ||
+    context.requesterSessionKey ||
     context.sessionId ||
-    context.runId ||
     event?.sessionKey ||
     event?.sessionId ||
+    context.runId ||
     event?.runId ||
     "session"
   );
@@ -155,7 +168,13 @@ function bound(
   if (state.exhausted) {
     return AGGREGATE_SENTINEL;
   }
-  if (isSecretKey(key)) {
+  if (["thinking", "redacted_thinking", "reasoning"].includes(value?.type) ||
+      ["system", "developer"].includes(value?.role)) {
+    consumeBudget(state, 4);
+    return null;
+  }
+  if (isSecretKey(key) ||
+      ["thinking", "reasoning", "reasoning_content", "systemPrompt", "historyMessages"].includes(key)) {
     return boundText(REDACTED_VALUE, maxChars, state, false);
   }
   if (value === null || value === undefined) {

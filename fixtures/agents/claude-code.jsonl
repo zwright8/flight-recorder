@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","session_id":"claude-demo","claude_code_version":"2.1.358","tools":["Read"],"model":"fixture-model","permissionMode":"default"}
+{"type":"assistant","session_id":"claude-demo","parent_tool_use_id":null,"message":{"role":"assistant","model":"fixture-model","content":[{"type":"tool_use","id":"call-1","name":"Read","input":{"file_path":"status.txt"}}],"stop_reason":"tool_use"}}
+{"type":"user","session_id":"claude-demo","parent_tool_use_id":null,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call-1","content":"READY-42","is_error":false}]}}
+{"type":"assistant","session_id":"claude-demo","parent_tool_use_id":null,"message":{"role":"assistant","model":"fixture-model","content":[{"type":"text","text":"Release code: READY-42."}],"stop_reason":"end_turn"}}
+{"type":"result","session_id":"claude-demo","subtype":"success","is_error":false,"result":"Release code: READY-42.","duration_ms":1320,"num_turns":2,"total_cost_usd":0}

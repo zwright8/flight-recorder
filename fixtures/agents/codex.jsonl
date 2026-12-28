@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"codex-demo"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"call-1","type":"command_execution","command":"cat status.txt","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"call-1","type":"command_execution","command":"cat status.txt","aggregated_output":"READY-42","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item-2","type":"agent_message","phase":"final_answer","text":"Release code: READY-42."}}
+{"type":"turn.completed","usage":{"input_tokens":80,"cached_input_tokens":0,"output_tokens":15,"reasoning_output_tokens":0}}
